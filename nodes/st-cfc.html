@@ -1,0 +1,1284 @@
+<script type="text/javascript">
+(function () {
+  // ================= CFC-Editor =================
+  // Eigene SVG-Zeichnung, angelehnt an Codesys: Deklaration oben, Zeichenflaeche, Bausteinliste rechts, Eigenschaften unten.
+  var GRID = 10, PIN = 16, HEAD = 22, STUB = 8, CH = 7;
+  var NS = 'http://www.w3.org/2000/svg';
+  var INFIX_N = ['AND', 'OR', 'XOR', 'ADD', 'MUL', 'MAX', 'MIN'];
+  var TWO = ['SUB', 'DIV', 'MOD', 'GT', 'GE', 'LT', 'LE', 'EQ', 'NE', 'EXPT'];
+  var ONE = ['NOT', 'MOVE', 'ABS', 'TRUNC', 'SQRT', 'LN', 'LOG', 'EXP', 'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN'];
+  var ELEMENTS = [
+    { type: 'input', label: 'Eingang', hint: 'Variable oder Konstante' },
+    { type: 'output', label: 'Ausgang', hint: 'Zuweisung an Variable' },
+    { type: 'mark-source', label: 'Marke Quelle', hint: 'Verbindungsmarke, Eingang' },
+    { type: 'mark-sink', label: 'Marke Ziel', hint: 'Verbindungsmarke, Ausgang' },
+    { type: 'comment', label: 'Kommentar', hint: '' },
+  ];
+  var CONV = ['BOOL_TO_INT', 'INT_TO_REAL', 'REAL_TO_INT', 'DINT_TO_REAL', 'REAL_TO_DINT', 'INT_TO_BOOL', 'REAL_TO_STRING', 'INT_TO_STRING', 'TIME_TO_DINT', 'DINT_TO_TIME'];
+
+  function opPins(call, n) {
+    var c = String(call || '').toUpperCase();
+    n = Math.max(2, parseInt(n, 10) || 2);
+    var range = function (pre, from, cnt) { var a = []; for (var i = 0; i < cnt; i++) a.push(pre + (from + i)); return a; };
+    if (INFIX_N.indexOf(c) >= 0) return range('IN', 1, n);
+    if (TWO.indexOf(c) >= 0) return ['IN1', 'IN2'];
+    if (ONE.indexOf(c) >= 0) return ['IN'];
+    if (c === 'SEL') return ['G', 'IN0', 'IN1'];
+    if (c === 'MUX') return ['K'].concat(range('IN', 0, n));
+    if (c === 'LIMIT') return ['MN', 'IN', 'MX'];
+    if (/^([A-Z]+_)?TO_[A-Z]+$/.test(c)) return ['IN'];
+    return null;
+  }
+  var variadic = function (c) { c = String(c || '').toUpperCase(); return INFIX_N.indexOf(c) >= 0 || c === 'MUX'; };
+
+  var DEFAULT_PLAN = {
+    format: 'st-cfc/1', pou: { name: 'CFC', kind: 'FUNCTION_BLOCK' },
+    decl: 'VAR_INPUT\n\tFreigabe    : BOOL;\n\tTemp_Aussen : REAL;\nEND_VAR\nVAR_OUTPUT\n\tPumpe_Ein   : BOOL;\nEND_VAR\nVAR\n\ttVerzoeg    : TON;\nEND_VAR',
+    elements: [
+      { id: 'e1', type: 'input', expr: 'Temp_Aussen', x: 40, y: 110 },
+      { id: 'e2', type: 'input', expr: '5.0', x: 40, y: 150 },
+      { id: 'e3', type: 'box', call: 'LT', x: 200, y: 100, order: 1 },
+      { id: 'e4', type: 'input', expr: 'Freigabe', x: 200, y: 50 },
+      { id: 'e5', type: 'box', call: 'AND', x: 350, y: 60, order: 2 },
+      { id: 'e6', type: 'box', call: 'TON', instance: 'tVerzoeg', x: 500, y: 60, order: 3, params: { PT: 'T#30S' } },
+      { id: 'e7', type: 'output', expr: 'Pumpe_Ein', x: 680, y: 70 },
+      { id: 'c1', type: 'comment', text: 'Pumpe ein, wenn freigegeben und aussen 30 s unter 5 Grad', x: 40, y: 10 },
+    ],
+    links: [
+      { from: ['e1', 'OUT'], to: ['e3', 'IN1'] }, { from: ['e2', 'OUT'], to: ['e3', 'IN2'] },
+      { from: ['e4', 'OUT'], to: ['e5', 'IN1'] }, { from: ['e3', 'OUT'], to: ['e5', 'IN2'] },
+      { from: ['e5', 'OUT'], to: ['e6', 'IN'] }, { from: ['e6', 'Q'], to: ['e7', 'IN'] },
+    ],
+  };
+
+  if (!document.getElementById('st-cfc-css')) {
+    var css = document.createElement('style'); css.id = 'st-cfc-css';
+    css.textContent = [
+      '.st-cfc { display:flex; flex-direction:column; gap:6px; }',
+      '.st-cfc.st-cfc-full { position:fixed; top:44px; left:8px; right:8px; bottom:8px; z-index:1000; background:var(--red-ui-secondary-background, #fff); padding:8px; box-shadow:0 0 12px rgba(0,0,0,.35); border-radius:4px; }',
+      '.st-cfc-toolbar { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }',
+      '.st-cfc { position:relative; }',
+      '.st-cfc-grp.st-sub { font-weight:500; background:rgba(128,128,128,.05); }',
+      '.st-cfc-path { display:block; font-size:10px; opacity:.5; }',
+      '.st-cfc-info { position:absolute; left:16px; right:16px; top:40px; bottom:16px; z-index:8; background:var(--red-ui-secondary-background, #fff); border:1px solid #999; border-radius:4px; box-shadow:0 4px 18px rgba(0,0,0,.3); display:flex; flex-direction:column; font-size:13px; }',
+      '.st-cfc-info-head { padding:8px 10px; border-bottom:1px solid rgba(128,128,128,.25); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }',
+      '.st-cfc-info-head h3 { margin:0; font-size:16px; font-family:monospace; }',
+      '.st-cfc-info-tabs { display:flex; gap:2px; padding:4px 10px 0; border-bottom:1px solid rgba(128,128,128,.25); }',
+      '.st-cfc-info-tabs a { padding:4px 10px; cursor:pointer; border:1px solid transparent; border-bottom:none; border-radius:3px 3px 0 0; text-decoration:none; }',
+      '.st-cfc-info-tabs a.st-act { border-color:rgba(128,128,128,.35); background:rgba(128,128,128,.08); font-weight:600; }',
+      '.st-cfc-info-body { flex:1; overflow:auto; padding:10px; }',
+      '.st-cfc-info-body p { margin:0 0 8px; line-height:1.45; }',
+      '.st-cfc-info-body table { border-collapse:collapse; width:100%; margin:6px 0 10px; font-size:12px; }',
+      '.st-cfc-info-body td, .st-cfc-info-body th { border-bottom:1px solid rgba(128,128,128,.2); padding:3px 6px; text-align:left; vertical-align:top; }',
+      '.st-cfc-info-body td.st-mono { font-family:monospace; white-space:nowrap; }',
+      '.st-cfc-info-body img { max-width:100%; background:#fff; margin:6px 0; }',
+      '.st-cfc-info-body pre { font-size:12px; margin:0; white-space:pre; }',
+      '.st-on-true { color:#2e7d32; font-weight:600; } .st-on-false { color:#1565c0; } .st-on-forced { color:#c62828; font-weight:700; }',
+      '.st-cfc.st-cfc-native { top:0; left:0; right:0; bottom:0; border-radius:0; box-shadow:none; }',
+      '.st-cfc:fullscreen { background:var(--red-ui-secondary-background, #fff); }',
+      '.st-cfc-oninfo { font-size:12px; margin-left:6px; }',
+      '.st-cfc-onpop { position:absolute; z-index:6; background:var(--red-ui-secondary-background, #fff); border:1px solid #999; border-radius:3px; padding:6px; box-shadow:0 2px 8px rgba(0,0,0,.25); font-size:12px; display:flex; gap:4px; align-items:center; }',
+      '.st-cfc-onpop input { width:120px !important; height:24px !important; font-family:monospace; }',
+      'svg .st-link.st-on-t { stroke:#2e7d32; stroke-width:2.6; }',
+      'svg .st-link.st-on-f { stroke:#1565c0; }',
+      'svg .st-link.st-on-x { stroke:#c62828; }',
+      'svg .st-ovb { fill:#eef5ee; stroke:#7aa87a; stroke-width:.8; }',
+      'svg .st-ovb.st-ovb-t { fill:#e3f0e3; stroke:#2e7d32; }',
+      'svg .st-ovb.st-ovb-f { fill:#e7eef8; stroke:#1565c0; }',
+      'svg .st-ovb.st-ovb-x { fill:#fdeaea; stroke:#c62828; }',
+      'svg .st-ovt { fill:#1b3a1b; font-size:11px; }',
+      'svg .st-ovt.st-ovt-x { fill:#c62828; font-weight:600; }',
+      'svg .st-el.st-onw { cursor:pointer; }',
+      '.st-cfc-toolbar .st-sep { width:8px; }',
+      '.st-cfc-decl-head { cursor:pointer; font-size:12px; user-select:none; margin-bottom:2px; }',
+      '.st-cfc-main { display:flex; gap:6px; min-height:200px; flex:1 1 auto; }',
+      '.st-cfc-canvas { flex:1 1 auto; position:relative; border:1px solid var(--red-ui-form-input-border-color, #ccc); border-radius:2px; overflow:hidden; outline:none; background:var(--red-ui-workspace-background, #fff); }',
+      '.st-cfc-canvas:focus { border-color:var(--red-ui-form-input-focus-color, #85898c); }',
+      '.st-cfc-canvas svg { width:100%; height:100%; display:block; user-select:none; font-family:monospace; font-size:12px; }',
+      '.st-cfc-side { width:190px; display:flex; flex-direction:column; gap:4px; }',
+      '.st-cfc-side input { width:100% !important; box-sizing:border-box; }',
+      '.st-cfc-list { flex:1 1 auto; overflow:auto; border:1px solid var(--red-ui-form-input-border-color, #ccc); border-radius:2px; font-size:12px; }',
+      '.st-cfc-grp { padding:3px 6px; font-weight:600; background:rgba(128,128,128,.1); cursor:pointer; }',
+      '.st-cfc-item { padding:2px 6px 2px 14px; cursor:grab; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }',
+      '.st-cfc-item:hover { background:rgba(128,128,128,.15); }',
+      '.st-cfc-item small { opacity:.55; margin-left:4px; }',
+      '.st-cfc-props { font-size:12px; min-height:28px; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }',
+      '.st-cfc-props label { width:auto !important; margin:0 4px 0 0 !important; }',
+      '.st-cfc-props input[type=text], .st-cfc-props input[type=number] { height:24px !important; font-family:monospace; }',
+      '.st-cfc-result { font-size:12px; max-height:110px; overflow:auto; }',
+      '.st-cfc-result .st-err { color:var(--red-ui-text-color-error, #c00); cursor:pointer; }',
+      '.st-cfc-result .st-warn { color:#b26a00; cursor:pointer; }',
+      '.st-cfc-modal { position:absolute; inset:20px; background:var(--red-ui-secondary-background, #fff); border:1px solid #999; z-index:5; display:flex; flex-direction:column; padding:8px; box-shadow:0 2px 10px rgba(0,0,0,.3); }',
+      '.st-cfc-modal pre { flex:1; overflow:auto; margin:6px 0 0; font-size:12px; }',
+      'svg .st-box { fill:var(--red-ui-secondary-background, #fff); stroke:#555; stroke-width:1.2; }',
+      'svg .st-io { fill:#f3f6fb; stroke:#667; stroke-width:1; }',
+      'svg .st-mark { fill:#eef6ee; stroke:#4a7a4a; stroke-width:1; }',
+      'svg .st-cmt { fill:#fff8d6; stroke:#d8c46a; stroke-width:1; }',
+      'svg .st-sel > .st-shape { stroke:#2b7bd8; stroke-width:2.2; }',
+      'svg .st-bad > .st-shape { stroke:#c62828; stroke-width:2.2; }',
+      'svg .st-txt { fill:var(--red-ui-primary-text-color, #222); }',
+      'svg .st-dim { fill:#777; }',
+      'svg .st-pin { fill:#fff; stroke:#555; stroke-width:1; cursor:crosshair; }',
+      'svg .st-pin:hover, svg .st-pin.st-hot { fill:#2b7bd8; stroke:#2b7bd8; }',
+      'svg .st-stub { stroke:#555; stroke-width:1; }',
+      'svg .st-link { fill:none; stroke:#333; stroke-width:1.3; }',
+      'svg .st-link.st-sel { stroke:#2b7bd8; stroke-width:2.4; }',
+      'svg .st-hit { fill:none; stroke:transparent; stroke-width:9; cursor:pointer; }',
+      'svg .st-neg { fill:#fff; stroke:#333; stroke-width:1.2; }',
+      'svg .st-ord { fill:#2b7bd8; }',
+      'svg .st-ord-t { fill:#fff; font-size:10px; font-weight:600; }',
+      'svg .st-band { fill:rgba(43,123,216,.08); stroke:#2b7bd8; stroke-dasharray:4 3; }',
+      'svg .st-temp { fill:none; stroke:#2b7bd8; stroke-width:1.5; stroke-dasharray:5 3; pointer-events:none; }',
+    ].join('\n');
+    document.head.appendChild(css);
+  }
+
+  function S(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+  var snap = function (v) { return Math.round(v / GRID) * GRID; };
+  var esc = function (s) { return RED.utils.sanitize(String(s == null ? '' : s)); };
+
+  // Variablen aus der Deklaration (Name -> Typ), fuer Auswahllisten
+  function declVars(decl) {
+    var src = String(decl || '').replace(/\(\*[\s\S]*?\*\)/g, ' ').replace(/\/\/.*$/gm, ' ');
+    var out = [], re = /\bVAR(?:_INPUT|_OUTPUT|_IN_OUT|_TEMP|_STAT)?\b([\s\S]*?)\bEND_VAR\b/gi, m;
+    while ((m = re.exec(src))) {
+      m[1].replace(/^\s*(CONSTANT|RETAIN|PERSISTENT)\b/gi, '').split(';').forEach(function (d) {
+        var k = d.search(/:(?!=)/);
+        if (k < 0) return;
+        var type = d.slice(k + 1).split(':=')[0].trim();
+        d.slice(0, k).split(',').forEach(function (n) { n = n.trim(); if (/^[A-Za-z_]\w*$/.test(n)) out.push({ name: n, type: type }); });
+      });
+    }
+    return out;
+  }
+
+  // opts.readOnly: Ansicht eines CFC-Bausteins aus der Bibliothek (Doppelklick), opts.prefix: Pfad der Instanz fuer Online-Werte
+  function CfcEditor(node, $root, opts) {
+    opts = opts || {};
+    var self = this, ro = !!opts.readOnly;
+    var plan = clone(DEFAULT_PLAN);
+    if (opts.plan) plan = clone(opts.plan);
+    else try { if (node.plan) plan = typeof node.plan === 'string' ? JSON.parse(node.plan) : clone(node.plan); } catch (e) { RED.notify('CFC-Plan konnte nicht gelesen werden, Beispiel geladen', 'warning'); }
+    plan.elements = plan.elements || []; plan.links = plan.links || [];
+    var catalog = opts.catalog ? opts.catalog.catalog : { ops: [], pous: {} }, catList = opts.catalog ? opts.catalog.list : [];
+    var prefix = opts.prefix || '';
+    var sel = {}, selLink = -1, view = { x: 20, y: 20, k: 1 }, errs = {}, showOrder = true;
+    var undo = [], redo = [], drag = null, spaceDown = false;
+
+    // ---------- Aufbau ----------
+    $root.empty().addClass('st-cfc');
+    var $tb = $('<div class="st-cfc-toolbar">').appendTo($root);
+    var btn = function (icon, title, fn, text) {
+      var b = $('<button type="button" class="red-ui-button red-ui-button-small">').attr('title', title).html('<i class="fa ' + icon + '"></i>' + (text ? ' ' + text : '')).appendTo($tb);
+      b.on('click', function (e) { e.preventDefault(); fn(); });
+      return b;
+    };
+    var sep = function () { $('<span class="st-sep">').appendTo($tb); };
+    var $ordBtn, $fullBtn, $onBtn, $onInfo;
+    if (ro) {
+      btn('fa-search-minus', 'Verkleinern', function () { zoom(1 / 1.2); });
+      btn('fa-search-plus', 'Vergrössern', function () { zoom(1.2); });
+      btn('fa-arrows-alt', 'Alles einpassen', fit); sep();
+      $('<span style="font-size:12px; opacity:.7">').text(prefix && prefix !== '\u0000' ? 'Instanz ' + prefix.replace(/\.$/, '') + ' (nur ansehen, Doppelklick auf eine Box öffnet die nächste Ebene)' : 'Nur ansehen').appendTo($tb);
+      $ordBtn = $fullBtn = $onBtn = $('<span>');
+      $onInfo = $('<span class="st-cfc-oninfo">').appendTo($tb);
+    } else {
+    btn('fa-check', 'Plan übersetzen und Fehler anzeigen', check, 'Prüfen');
+    btn('fa-file-code-o', 'Erzeugten ST-Code anzeigen', showSt, 'ST-Code'); sep();
+    $ordBtn = btn('fa-sort-numeric-asc', 'Abarbeitungsnummern ein- oder ausblenden', function () { showOrder = !showOrder; $ordBtn.toggleClass('primary', showOrder); render(); }, 'Nummern').addClass('primary');
+    btn('fa-sitemap', 'Reihenfolge nach Datenfluss neu setzen', function () { renumber('dataflow'); }, 'Datenfluss');
+    btn('fa-th', 'Reihenfolge nach Position neu setzen (oben links zuerst)', function () { renumber('position'); }, 'Position'); sep();
+    btn('fa-undo', 'Rückgängig (Ctrl+Z)', doUndo);
+    btn('fa-repeat', 'Wiederholen (Ctrl+Y)', doRedo); sep();
+    btn('fa-search-minus', 'Verkleinern', function () { zoom(1 / 1.2); });
+    btn('fa-search-plus', 'Vergrössern', function () { zoom(1.2); });
+    btn('fa-arrows-alt', 'Alles einpassen', fit); sep();
+    btn('fa-download', 'Plan als .cfc.json speichern', exportPlan);
+    btn('fa-upload', 'Plan laden: .cfc.json oder CFC aus Codesys (Projekt > PLCopenXML exportieren)', function () { $file.trigger('click'); }, 'Import');
+    $fullBtn = btn('fa-expand', 'Grafikeditor im Vollbild (Esc beendet)', toggleFull, 'Vollbild'); sep();
+    $onBtn = btn('fa-plug', 'Live-Werte des deployten Bausteins auf den Linien anzeigen, wie online in Codesys', function () { if (onl.timer) onlineStop(); else onlineStart(); }, 'Online');
+    $onInfo = $('<span class="st-cfc-oninfo">').appendTo($tb);
+    }
+    var $file = $('<input type="file" accept=".json,.xml" style="display:none">').appendTo($root);
+
+    var $declWrap = $('<div>').appendTo($root);
+    var $declHead = $('<div class="st-cfc-decl-head"><i class="fa fa-caret-down"></i> Deklaration</div>').appendTo($declWrap);
+    var $declBox = $('<div class="node-text-editor" id="st-cfc-decl" style="height:120px">').appendTo($declWrap);
+    var $main = $('<div class="st-cfc-main">').appendTo($root);
+    var $canvas = $('<div class="st-cfc-canvas" tabindex="0">').appendTo($main);
+    var $side = $('<div class="st-cfc-side">').appendTo($main);
+    var $search = $('<input type="text" placeholder="Baustein suchen">').appendTo($side);
+    var $list = $('<div class="st-cfc-list">').appendTo($side);
+    var $props = $('<div class="st-cfc-props">').appendTo($root);
+    var $result = $('<div class="st-cfc-result">').appendTo($root);
+
+    var decl;
+    if (ro) {
+      // Nur lesen: Deklaration als Text, kein zweiter Monaco-Editor
+      $declBox.removeClass('node-text-editor').removeAttr('id').css({ height: 'auto', maxHeight: '120px', overflow: 'auto' }).append($('<pre style="margin:0; font-size:12px">').text(plan.decl || ''));
+      $declBox.hide(); $declHead.find('i').toggleClass('fa-caret-down fa-caret-right');
+      $side.hide(); $props.hide(); $result.hide();
+      decl = { getValue: function () { return plan.decl || ''; }, setValue: function () {}, resize: function () {}, destroy: function () {}, focus: function () {} };
+    } else decl = RED.editor.createEditor({ id: 'st-cfc-decl', mode: 'st', value: plan.decl || '' });
+    $declHead.on('click', function () { $declBox.toggle(); $declHead.find('i').toggleClass('fa-caret-down fa-caret-right'); self.layout(); });
+    var declTimer = null;
+    if (ro) { /* keine Aenderungen */ } else if (decl.getSession) decl.getSession().on('change', function () { clearTimeout(declTimer); declTimer = setTimeout(function () { plan.decl = decl.getValue(); renderProps(); }, 400); });
+    else if (decl.onDidChangeModelContent) decl.onDidChangeModelContent(function () { clearTimeout(declTimer); declTimer = setTimeout(function () { plan.decl = decl.getValue(); renderProps(); }, 400); });
+
+    var svg = S('svg', {}, $canvas[0]);
+    var defs = S('defs', {}, svg);
+    var pat = S('pattern', { id: 'st-cfc-grid', width: GRID, height: GRID, patternUnits: 'userSpaceOnUse' }, defs);
+    S('circle', { cx: 1, cy: 1, r: 0.6, fill: '#bbb' }, pat);
+    var vp = S('g', {}, svg);
+    var gridRect = S('rect', { x: -5000, y: -5000, width: 10000, height: 10000, fill: 'url(#st-cfc-grid)' }, vp);
+    var gLinks = S('g', {}, vp), gEls = S('g', {}, vp), gTop = S('g', {}, vp);
+
+    // ---------- Modell ----------
+    function el(id) { for (var i = 0; i < plan.elements.length; i++) if (plan.elements[i].id === id) return plan.elements[i]; return null; }
+    function newId(prefix) {
+      var max = 0;
+      plan.elements.forEach(function (e) { var m = /(\d+)$/.exec(e.id); if (m) max = Math.max(max, +m[1]); });
+      return (prefix || 'e') + (max + 1);
+    }
+    function nextOrder() { var m = 0; plan.elements.forEach(function (e) { if (e.type === 'box' && isFinite(e.order)) m = Math.max(m, e.order); }); return m + 1; }
+    function pou(call) { return catalog.pous[String(call || '').toUpperCase()] || null; }
+    function pinsOf(e) {
+      if (e.type === 'input' || e.type === 'mark-sink') return { ins: [], outs: ['OUT'] };
+      if (e.type === 'output' || e.type === 'mark-source') return { ins: ['IN'], outs: [] };
+      if (e.type !== 'box') return { ins: [], outs: [] };
+      var r = pinsOfBox(e);
+      if (e.enEno) { r.ins = ['EN'].concat(r.ins); r.outs = ['ENO'].concat(r.outs); }
+      return r;
+    }
+    function pinsOfBox(e) {
+      var p = pou(e.call);
+      if (p) return { ins: p.inputs.map(function (v) { return v.name; }), outs: p.outputs.map(function (v) { return v.name; }), pou: p };
+      var op = opPins(e.call, e.inputs);
+      if (op) return { ins: op, outs: ['OUT'], op: true };
+      // unbekannt: Pins aus vorhandenen Verbindungen, damit nichts verloren geht
+      var ins = [], outs = [];
+      plan.links.forEach(function (l) {
+        if (l.to[0] === e.id && ins.indexOf(l.to[1]) < 0 && !(e.enEno && String(l.to[1]).toUpperCase() === 'EN')) ins.push(l.to[1]);
+        if (l.from[0] === e.id && outs.indexOf(l.from[1]) < 0 && !(e.enEno && String(l.from[1]).toUpperCase() === 'ENO')) outs.push(l.from[1]);
+      });
+      return { ins: ins, outs: outs, unknown: true };
+    }
+    function geo(e) {
+      var p = pinsOf(e), g = { ins: [], outs: [], pins: p };
+      if (e.type === 'box') {
+        var title = String(e.call || '???');
+        var li = 0, lo = 0;
+        p.ins.forEach(function (n) { li = Math.max(li, n.length); });
+        p.outs.forEach(function (n) { lo = Math.max(lo, n.length); });
+        g.w = snap(Math.max(70, title.length * CH + 30, (li + lo) * CH + 34) + 5);
+        var rows = Math.max(p.ins.length, p.outs.length, 1);
+        g.h = HEAD + rows * PIN + 4;
+        p.ins.forEach(function (n, i) { g.ins.push({ name: n, x: -STUB, y: HEAD + i * PIN + PIN / 2 }); });
+        p.outs.forEach(function (n, i) { g.outs.push({ name: n, x: g.w + STUB, y: HEAD + i * PIN + PIN / 2 }); });
+        return g;
+      }
+      if (e.type === 'comment') {
+        var lines = String(e.text || '').split('\n'), m = 4;
+        lines.forEach(function (l) { m = Math.max(m, l.length); });
+        g.w = m * CH + 14; g.h = lines.length * 15 + 8; g.lines = lines;
+        return g;
+      }
+      var label = e.type === 'input' || e.type === 'output' ? String(e.expr || '???') : String(e.name || '???');
+      g.label = label;
+      g.w = snap(Math.max(40, label.length * CH + (e.type.indexOf('mark') === 0 ? 26 : 16)) + 5);
+      g.h = 20;
+      if (p.outs.length) g.outs.push({ name: 'OUT', x: g.w + STUB, y: 10 });
+      if (p.ins.length) g.ins.push({ name: 'IN', x: -STUB, y: 10 });
+      return g;
+    }
+    function pinPos(id, name, dir) {
+      var e = el(id); if (!e) return null;
+      var g = geo(e), list = dir === 'out' ? g.outs : g.ins;
+      for (var i = 0; i < list.length; i++) if (list[i].name.toUpperCase() === String(name).toUpperCase()) return { x: e.x + list[i].x, y: e.y + list[i].y };
+      return null;
+    }
+
+    // ---------- Rueckgaengig ----------
+    function snapshot() { return JSON.stringify({ e: plan.elements, l: plan.links }); }
+    function pushUndo(s) { undo.push(s || snapshot()); if (undo.length > 100) undo.shift(); redo = []; }
+    function restore(s) { var o = JSON.parse(s); plan.elements = o.e; plan.links = o.l; sel = {}; selLink = -1; render(); }
+    function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
+    function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
+    function change(fn) { pushUndo(); fn(); render(); }
+
+    // ---------- Zeichnen ----------
+    function linkPath(a, b) {
+      if (b.x >= a.x + 16) { var mx = snap(a.x + (b.x - a.x) / 2); return 'M' + a.x + ' ' + a.y + 'H' + mx + 'V' + b.y + 'H' + b.x; }
+      var yb = Math.max(a.y, b.y) + 30;
+      return 'M' + a.x + ' ' + a.y + 'H' + (a.x + 12) + 'V' + yb + 'H' + (b.x - 12) + 'V' + b.y + 'H' + b.x;
+    }
+    function render() {
+      vp.setAttribute('transform', 'translate(' + view.x + ',' + view.y + ') scale(' + view.k + ')');
+      while (gLinks.firstChild) gLinks.removeChild(gLinks.firstChild);
+      while (gEls.firstChild) gEls.removeChild(gEls.firstChild);
+      var negs = [];
+      plan.links.forEach(function (l, i) {
+        var a = pinPos(l.from[0], l.from[1], 'out'), b = pinPos(l.to[0], l.to[1], 'in');
+        if (!a || !b) return;
+        var d = linkPath(a, b);
+        var ov = onl.data ? srcValue(l.from[0], l.from[1]) : null;
+        var oc = !ov ? '' : ov.f ? ' st-on-x' : ov.v === 'TRUE' ? ' st-on-t' : ov.v === 'FALSE' ? ' st-on-f' : '';
+        S('path', { d: d, class: 'st-link' + oc + (selLink === i ? ' st-sel' : '') }, gLinks);
+        var hit = S('path', { d: d, class: 'st-hit', 'data-link': i }, gLinks);
+        hit.addEventListener('mousedown', function (ev) { if (ev.button !== 0) return; ev.stopPropagation(); sel = {}; selLink = i; $canvas.focus(); render(); });
+        if (l.negate) negs.push(b);
+      });
+      plan.elements.forEach(function (e) { drawEl(e); });
+      negs.forEach(function (b) { S('circle', { cx: b.x + 4, cy: b.y, r: 3.5, class: 'st-neg' }, gEls); });
+      if (onl.data) drawOnline();
+      renderProps();
+    }
+    function drawEl(e) {
+      var g = geo(e);
+      var cls = 'st-el' + (sel[e.id] ? ' st-sel' : '') + (errs[e.id] ? ' st-bad' : '');
+      var G = S('g', { class: cls, transform: 'translate(' + e.x + ',' + e.y + ')', 'data-id': e.id }, gEls);
+      if (errs[e.id]) S('title', {}, G, errs[e.id].join('\n'));
+      if (e.type === 'box') {
+        S('rect', { class: 'st-shape st-box', width: g.w, height: g.h, rx: 2 }, G);
+        S('line', { x1: 0, y1: HEAD - 3, x2: g.w, y2: HEAD - 3, class: 'st-stub' }, G);
+        var tt = S('text', { x: g.w / 2, y: 14, 'text-anchor': 'middle', class: 'st-txt', 'font-weight': 600 }, G, e.call || '???');
+        S('title', {}, tt, boxTip(e));
+        S('title', {}, G.querySelector('.st-shape'), boxTip(e));
+        if (e.instance) S('text', { x: g.w / 2, y: -5, 'text-anchor': 'middle', class: 'st-dim' }, G, e.instance);
+        if (showOrder) {
+          var t = isFinite(e.order) ? String(e.order) : '?';
+          S('rect', { x: g.w - 6 - t.length * 7, y: -7, width: t.length * 7 + 8, height: 13, rx: 6, class: 'st-ord' }, G);
+          S('text', { x: g.w - 2 - t.length * 3.5, y: 3, 'text-anchor': 'middle', class: 'st-ord-t' }, G, t);
+        }
+        var params = e.params || {};
+        g.ins.forEach(function (p) {
+          S('title', {}, S('text', { x: 4, y: p.y + 4, class: 'st-txt' }, G, p.name), pinTip(e, p.name, 'in'));
+          var pk = Object.keys(params).filter(function (k) { return k.toUpperCase() === p.name.toUpperCase() && String(params[k]).trim() !== ''; })[0];
+          if (pk !== undefined && !driven(e.id, p.name)) S('text', { x: -STUB - 3, y: p.y - 3, 'text-anchor': 'end', class: 'st-dim' }, G, params[pk]);
+        });
+        g.outs.forEach(function (p) { S('title', {}, S('text', { x: g.w - 4, y: p.y + 4, 'text-anchor': 'end', class: 'st-txt' }, G, p.name), pinTip(e, p.name, 'out')); });
+      } else if (e.type === 'comment') {
+        S('rect', { class: 'st-shape st-cmt', width: g.w, height: g.h, rx: 2 }, G);
+        g.lines.forEach(function (l, i) { S('text', { x: 6, y: 15 + i * 15, class: 'st-dim' }, G, l); });
+      } else if (e.type === 'mark-source' || e.type === 'mark-sink') {
+        var w = g.w, h = g.h;
+        var pts = e.type === 'mark-source' ? '0,0 ' + (w - 10) + ',0 ' + w + ',' + h / 2 + ' ' + (w - 10) + ',' + h + ' 0,' + h : '0,0 ' + w + ',0 ' + w + ',' + h + ' 0,' + h + ' 10,' + h / 2;
+        S('polygon', { class: 'st-shape st-mark', points: pts }, G);
+        S('text', { x: e.type === 'mark-source' ? 6 : 14, y: 14, class: 'st-txt' }, G, g.label);
+      } else {
+        S('rect', { class: 'st-shape st-io', width: g.w, height: g.h, rx: 2 }, G);
+        S('text', { x: 7, y: 14, class: 'st-txt' }, G, g.label);
+      }
+      g.ins.forEach(function (p) {
+        S('line', { x1: p.x, y1: p.y, x2: 0, y2: p.y, class: 'st-stub' }, G);
+        var ci = S('circle', { cx: p.x, cy: p.y, r: 3.5, class: 'st-pin', 'data-pin': p.name, 'data-dir': 'in', 'data-id': e.id }, G);
+        if (e.type === 'box') S('title', {}, ci, pinTip(e, p.name, 'in'));
+      });
+      g.outs.forEach(function (p) {
+        S('line', { x1: g.w, y1: p.y, x2: p.x, y2: p.y, class: 'st-stub' }, G);
+        var co = S('circle', { cx: p.x, cy: p.y, r: 3.5, class: 'st-pin', 'data-pin': p.name, 'data-dir': 'out', 'data-id': e.id }, G);
+        if (e.type === 'box') S('title', {}, co, pinTip(e, p.name, 'out'));
+      });
+    }
+    // Beschreibung eines Pins fuer den Tooltip (wie in Codesys beim Darueberfahren)
+    function L(x) { return window.stI18n && window.stI18n.on ? window.stI18n.t(x) : x; }
+    function pinTip(e, name, dir) {
+      var N = String(name).toUpperCase();
+      if (N === 'EN' && e.enEno) return 'EN : BOOL\n' + ((catalog.opPins || {}).EN || L('Freigabe'));
+      if (N === 'ENO' && e.enEno) return 'ENO : BOOL\n' + ((catalog.opPins || {}).ENO || '');
+      var p = pou(e.call);
+      if (p) {
+        var list = dir === 'in' ? p.inputs : p.outputs;
+        var v = list.filter(function (x) { return x.name.toUpperCase() === N; })[0];
+        if (v) return v.name + ' : ' + v.type + ((p.inouts || []).indexOf(v.name) >= 0 ? ' (VAR_IN_OUT)' : '') + (v.doc ? '\n' + v.doc : '');
+      }
+      var d = (catalog.opPins || {})[N] || (/^IN\d+$/.test(N) ? L('Eingang') + ' ' + N.slice(2) : '');
+      return name + (d ? '\n' + d : '');
+    }
+    function boxTip(e) {
+      var p = pou(e.call), c = String(e.call || '').toUpperCase();
+      var d = p ? p.desc : (catalog.opDocs || {})[c];
+      return (e.call || '???') + (p ? ' (' + L(p.kind === 'FUNCTION' ? 'Funktion' : 'Funktionsbaustein') + ')' : '') + (d ? '\n' + d : '') + '\n\n' + L(onl.data && p && p.kind === 'FUNCTION_BLOCK' ? 'Doppelklick: Beschreibung, Code und Online-Werte der Instanz' : 'Doppelklick: Beschreibung, Code');
+    }
+    function driven(id, pin) { return plan.links.some(function (l) { return l.to[0] === id && String(l.to[1]).toUpperCase() === String(pin).toUpperCase(); }); }
+
+    // ---------- Maus ----------
+    function toModel(ev) { var r = svg.getBoundingClientRect(); return { x: (ev.clientX - r.left - view.x) / view.k, y: (ev.clientY - r.top - view.y) / view.k }; }
+    svg.addEventListener('mousedown', function (ev) {
+      $canvas.focus();
+      var t = ev.target, m = toModel(ev);
+      if (ev.button === 1 || (ev.button === 0 && (spaceDown || ev.altKey))) { ev.preventDefault(); drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y }; return; }
+      if (ev.button !== 0) return;
+      if (ro && t.classList && t.classList.contains('st-pin')) { drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y }; return; }
+      if (t.classList && t.classList.contains('st-pin')) {
+        ev.preventDefault();
+        var id = t.getAttribute('data-id'), pin = t.getAttribute('data-pin'), dir = t.getAttribute('data-dir');
+        var start = pinPos(id, pin, dir);
+        // Von einem belegten Eingang ziehen: Verbindung loesen und neu fuehren
+        if (dir === 'in') {
+          var k = linkIndexTo(id, pin);
+          if (k >= 0) { var old = plan.links[k]; pushUndo(); plan.links.splice(k, 1); render(); drag = { kind: 'link', from: { id: old.from[0], pin: old.from[1], dir: 'out' }, start: pinPos(old.from[0], old.from[1], 'out'), negate: old.negate, undone: true }; }
+          else drag = { kind: 'link', from: { id: id, pin: pin, dir: 'in' }, start: start };
+        } else drag = { kind: 'link', from: { id: id, pin: pin, dir: 'out' }, start: start };
+        drag.temp = S('path', { class: 'st-temp', d: '' }, gTop);
+        return;
+      }
+      var g = t.closest ? t.closest('.st-el') : null;
+      if (g) {
+        ev.preventDefault();
+        var eid = g.getAttribute('data-id');
+        var now = Date.now();
+        if (lastDown.id === eid && now - lastDown.t < 450) { lastDown = { id: null, t: 0 }; drag = null; onDouble(eid); return; }
+        lastDown = { id: eid, t: now };
+        if (ev.shiftKey || ev.ctrlKey || ev.metaKey) { if (sel[eid]) delete sel[eid]; else sel[eid] = true; }
+        else if (!sel[eid]) { sel = {}; sel[eid] = true; }
+        selLink = -1;
+        var pos = {};
+        Object.keys(sel).forEach(function (k) { var e = el(k); if (e) pos[k] = { x: e.x, y: e.y }; });
+        drag = ro ? null : { kind: 'move', m0: m, pos: pos, before: snapshot(), moved: false };
+        render();
+        return;
+      }
+      // leere Flaeche: Auswahlrahmen (nur ansehen: Ansicht verschieben)
+      if (ro) { sel = {}; drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y }; render(); return; }
+      if (!(ev.shiftKey || ev.ctrlKey)) sel = {};
+      selLink = -1;
+      drag = { kind: 'band', m0: m, rect: S('rect', { class: 'st-band', x: m.x, y: m.y, width: 0, height: 0 }, gTop) };
+      render();
+    });
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    function onMove(ev) {
+      if (!drag) return;
+      if (drag.kind === 'pan') { view.x = drag.vx + ev.clientX - drag.sx; view.y = drag.vy + ev.clientY - drag.sy; vp.setAttribute('transform', 'translate(' + view.x + ',' + view.y + ') scale(' + view.k + ')'); return; }
+      var m = toModel(ev);
+      if (drag.kind === 'move') {
+        var dx = snap(m.x - drag.m0.x), dy = snap(m.y - drag.m0.y);
+        if (!dx && !dy && !drag.moved) return;
+        drag.moved = true;
+        Object.keys(drag.pos).forEach(function (k) { var e = el(k); if (e) { e.x = drag.pos[k].x + dx; e.y = drag.pos[k].y + dy; } });
+        render();
+      } else if (drag.kind === 'link') {
+        drag.temp.setAttribute('d', drag.from.dir === 'out' ? linkPath(drag.start, m) : linkPath(m, drag.start));
+        $(svg).find('.st-hot').removeClass('st-hot');
+        var t = document.elementFromPoint(ev.clientX, ev.clientY);
+        if (t && t.classList && t.classList.contains('st-pin') && t.getAttribute('data-dir') !== drag.from.dir) t.classList.add('st-hot');
+      } else if (drag.kind === 'band') {
+        var x = Math.min(m.x, drag.m0.x), y = Math.min(m.y, drag.m0.y);
+        drag.rect.setAttribute('x', x); drag.rect.setAttribute('y', y);
+        drag.rect.setAttribute('width', Math.abs(m.x - drag.m0.x)); drag.rect.setAttribute('height', Math.abs(m.y - drag.m0.y));
+        drag.box = { x1: x, y1: y, x2: x + Math.abs(m.x - drag.m0.x), y2: y + Math.abs(m.y - drag.m0.y) };
+      }
+    }
+    function onUp(ev) {
+      if (!drag) return;
+      var d = drag; drag = null;
+      if (d.kind === 'move') { if (d.moved) pushUndo(d.before); render(); return; }
+      if (d.kind === 'link') {
+        if (d.temp.parentNode) d.temp.parentNode.removeChild(d.temp);
+        var t = document.elementFromPoint(ev.clientX, ev.clientY);
+        if (t && t.classList && t.classList.contains('st-pin') && t.getAttribute('data-dir') !== d.from.dir) {
+          var o = { id: t.getAttribute('data-id'), pin: t.getAttribute('data-pin') };
+          var from = d.from.dir === 'out' ? d.from : o, to = d.from.dir === 'out' ? o : d.from;
+          if (!d.undone) pushUndo();
+          var k = linkIndexTo(to.id, to.pin);
+          if (k >= 0) plan.links.splice(k, 1);
+          var l = { from: [from.id, from.pin], to: [to.id, to.pin] };
+          if (d.negate) l.negate = true;
+          plan.links.push(l);
+        }
+        render(); return;
+      }
+      if (d.kind === 'band') {
+        if (d.rect.parentNode) d.rect.parentNode.removeChild(d.rect);
+        if (d.box) plan.elements.forEach(function (e) {
+          var g = geo(e);
+          if (e.x < d.box.x2 && e.x + g.w > d.box.x1 && e.y < d.box.y2 && e.y + g.h > d.box.y1) sel[e.id] = true;
+        });
+        render();
+      }
+    }
+    function linkIndexTo(id, pin) {
+      for (var i = 0; i < plan.links.length; i++) { var l = plan.links[i]; if (l.to[0] === id && String(l.to[1]).toUpperCase() === String(pin).toUpperCase()) return i; }
+      return -1;
+    }
+    // Rechtsklick auf einen Eingang: Negation umschalten
+    svg.addEventListener('contextmenu', function (ev) {
+      var t = ev.target;
+      if (ro) return;
+      if (t.classList && t.classList.contains('st-pin') && t.getAttribute('data-dir') === 'in') {
+        ev.preventDefault();
+        var k = linkIndexTo(t.getAttribute('data-id'), t.getAttribute('data-pin'));
+        if (k < 0) { RED.notify('Nur verbundene Eingänge lassen sich negieren', 'warning'); return; }
+        change(function () { plan.links[k].negate = !plan.links[k].negate; if (!plan.links[k].negate) delete plan.links[k].negate; });
+      }
+    });
+    // Doppelklick selbst erkennen: beim ersten Klick wird neu gezeichnet, das dblclick-Ereignis verliert dann sein Ziel
+    var lastDown = { id: null, t: 0 };
+    function onDouble(id) {
+      var e = el(id); if (!e) return;
+      sel = {}; sel[e.id] = true; render();
+      if (e.type === 'box') { showInfo(e.call, e); return; }
+      if (ro) return;
+      var f = $props.find('input[type=text], textarea').first();
+      // eigener FB: Quelle steht in der Bibliothek
+      setTimeout(function () { f.focus().select(); }, 10);
+    }
+    svg.addEventListener('wheel', function (ev) {
+      ev.preventDefault();
+      if (ev.ctrlKey || ev.metaKey) { var r = svg.getBoundingClientRect(); zoom(ev.deltaY < 0 ? 1.1 : 1 / 1.1, ev.clientX - r.left, ev.clientY - r.top); }
+      else { view.x -= ev.deltaX; view.y -= ev.deltaY; render(); }
+    }, { passive: false });
+    function zoom(f, cx, cy) {
+      var r = svg.getBoundingClientRect();
+      if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
+      var k = Math.min(3, Math.max(0.25, view.k * f));
+      view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k;
+      render();
+    }
+    function fit() {
+      if (!plan.elements.length) { view = { x: 20, y: 20, k: 1 }; render(); return; }
+      var x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      plan.elements.forEach(function (e) { var g = geo(e); x1 = Math.min(x1, e.x - 20); y1 = Math.min(y1, e.y - 20); x2 = Math.max(x2, e.x + g.w + (onl && onl.data ? 80 : 20)); y2 = Math.max(y2, e.y + g.h + 20); });
+      var r = svg.getBoundingClientRect();
+      var k = Math.min(1.5, Math.max(0.25, Math.min(r.width / (x2 - x1), r.height / (y2 - y1))));
+      view = { k: k, x: (r.width - (x2 - x1) * k) / 2 - x1 * k, y: (r.height - (y2 - y1) * k) / 2 - y1 * k };
+      render();
+    }
+
+    // ---------- Tastatur ----------
+    $canvas.on('keydown', function (ev) {
+      var k = ev.key, ctrl = ev.ctrlKey || ev.metaKey;
+      if (k === ' ') { spaceDown = true; ev.preventDefault(); return; }
+      if (ro) { if (k !== 'Escape') ev.stopPropagation(); return; }
+      if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); removeSelection(); return; }
+      if (ctrl && (k === 'z' || k === 'Z')) { ev.preventDefault(); if (ev.shiftKey) doRedo(); else doUndo(); return; }
+      if (ctrl && (k === 'y' || k === 'Y')) { ev.preventDefault(); doRedo(); return; }
+      if (ctrl && (k === 'a' || k === 'A')) { ev.preventDefault(); sel = {}; plan.elements.forEach(function (e) { sel[e.id] = true; }); render(); return; }
+      if (ctrl && (k === 'c' || k === 'C')) { ev.preventDefault(); copySel(); return; }
+      if (ctrl && (k === 'x' || k === 'X')) { ev.preventDefault(); copySel(); removeSelection(); return; }
+      if (ctrl && (k === 'v' || k === 'V')) { ev.preventDefault(); paste(); return; }
+      var mv = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] }[k];
+      if (mv && Object.keys(sel).length) { ev.preventDefault(); change(function () { Object.keys(sel).forEach(function (id) { var e = el(id); if (e) { e.x += mv[0]; e.y += mv[1]; } }); }); }
+      // Tasten nicht an den Node-RED-Editor weitergeben
+      ev.stopPropagation();
+    });
+    $canvas.on('keyup', function (ev) { if (ev.key === ' ') spaceDown = false; });
+    function removeSelection() {
+      var ids = Object.keys(sel);
+      if (!ids.length && selLink < 0) return;
+      change(function () {
+        if (selLink >= 0) plan.links.splice(selLink, 1);
+        plan.elements = plan.elements.filter(function (e) { return !sel[e.id]; });
+        plan.links = plan.links.filter(function (l) { return !sel[l.from[0]] && !sel[l.to[0]]; });
+        sel = {}; selLink = -1;
+      });
+    }
+    var clip = null;
+    function copySel() {
+      var ids = Object.keys(sel); if (!ids.length) return;
+      clip = { e: plan.elements.filter(function (e) { return sel[e.id]; }).map(clone), l: plan.links.filter(function (l) { return sel[l.from[0]] && sel[l.to[0]]; }).map(clone) };
+      try { localStorage.setItem('st-cfc-clip', JSON.stringify(clip)); } catch (e) { /* kein Speicher */ }
+    }
+    function paste() {
+      var c = clip;
+      if (!c) { try { c = JSON.parse(localStorage.getItem('st-cfc-clip')); } catch (e) { c = null; } }
+      if (!c || !c.e || !c.e.length) return;
+      change(function () {
+        var map = {}; sel = {};
+        var used = {}; plan.elements.forEach(function (e) { if (e.instance) used[e.instance.toUpperCase()] = true; });
+        c.e.forEach(function (e0) {
+          var e = clone(e0), id = newId(e.type === 'comment' ? 'c' : 'e');
+          map[e0.id] = id; e.id = id; e.x += 30; e.y += 30;
+          if (e.type === 'box') { e.order = nextOrder(); if (e.instance && used[e.instance.toUpperCase()]) delete e.instance; }
+          plan.elements.push(e); sel[id] = true;
+        });
+        c.l.forEach(function (l) { plan.links.push({ from: [map[l.from[0]], l.from[1]], to: [map[l.to[0]], l.to[1]], negate: l.negate || undefined }); });
+      });
+    }
+
+    // ---------- Bausteinliste ----------
+    // Bausteinliste als Baum: Gruppen aus dem Katalog (OSCAT nach Dokumentation, eigene Bausteine nach Datei)
+    var openGrp = { 'Elemente': true, 'Elements': true };
+    var TOP_ORDER = ['Elemente|Elements', 'Operatoren|Operators', 'Standard', 'OSCAT Building', 'OSCAT Basic', 'OSCAT', 'Eigene Bausteine|My blocks'];
+    var rank = function (n) { for (var i = 0; i < TOP_ORDER.length; i++) if (TOP_ORDER[i].split('|').indexOf(n) >= 0) return i; return 99; };
+    function itemOf(p) {
+      return { spec: { type: 'box', call: p.name }, label: p.name, hint: p.kind === 'FUNCTION' ? 'FUN' : 'FB', desc: p.desc, group: p.group || ['Bibliothek'] };
+    }
+    function buildTree() {
+      var root = { name: '', kids: {}, order: [], items: [] };
+      var T = function (x) { return window.stI18n ? window.stI18n.t(x) : x; };
+      var addTo = function (path, it) {
+        path = path.map(T);
+        var n = root;
+        path.forEach(function (seg) {
+          if (!n.kids[seg]) { n.kids[seg] = { name: seg, kids: {}, order: [], items: [], path: (n.path ? n.path + ' / ' : '') + seg }; n.order.push(seg); }
+          n = n.kids[seg];
+        });
+        n.items.push(it);
+      };
+      ELEMENTS.forEach(function (x) { addTo(['Elemente'], { spec: { type: x.type }, label: T(x.label), hint: T(x.hint), desc: T(x.hint) }); });
+      catalog.ops.concat(CONV).forEach(function (o) { addTo(['Operatoren'], { spec: { type: 'box', call: o }, label: o, desc: (catalog.opDocs || {})[o] || (/_TO_/.test(o) ? T('Typumwandlung') : '') }); });
+      catList.forEach(function (p) { var it = itemOf(p); addTo(it.group, it); });
+      root.order.sort(function (a, b) {
+        return rank(a) - rank(b) || a.localeCompare(b);
+      });
+      return root;
+    }
+    function itemRow(it, depth, showPath) {
+      var tip = it.label + (it.hint ? ' (' + it.hint + ')' : '') + (it.desc ? '\n' + it.desc : '') + '\n\nKlicken oder ziehen: einfügen · Doppelklick: Beschreibung';
+      var $i = $('<div class="st-cfc-item" draggable="true">').css('padding-left', (10 + depth * 10) + 'px').attr('title', tip)
+        .html(esc(it.label) + (it.hint ? '<small>' + esc(it.hint) + '</small>' : '') + (showPath && it.group ? '<span class="st-cfc-path">' + esc(it.group.join(' / ')) + '</span>' : '')).appendTo($list);
+      $i.on('dragstart', function (ev) { ev.originalEvent.dataTransfer.setData('text/plain', 'st-cfc:' + JSON.stringify(it.spec)); });
+      var clickTimer = null;
+      $i.on('click', function () {
+        clearTimeout(clickTimer);
+        clickTimer = setTimeout(function () {
+          var r = svg.getBoundingClientRect();
+          add(it.spec, snap((r.width / 2 - view.x) / view.k - 40), snap((r.height / 2 - view.y) / view.k - 20));
+        }, 250);
+      });
+      $i.on('dblclick', function () { clearTimeout(clickTimer); if (it.spec.type === 'box') showInfo(it.spec.call, null); });
+    }
+    function renderList() {
+      var q = ($search.val() || '').toUpperCase().trim();
+      $list.empty();
+      var tree = buildTree();
+      if (q) {
+        // Suche: flache Liste ueber alle Gruppen, Treffer im Namen zuerst, dann in der Beschreibung
+        var hits = [], hits2 = [];
+        var walk = function (n) {
+          n.items.forEach(function (it) {
+            if (it.label.toUpperCase().indexOf(q) >= 0) hits.push(it);
+            else if (it.desc && it.desc.toUpperCase().indexOf(q) >= 0) hits2.push(it);
+          });
+          n.order.forEach(function (k) { walk(n.kids[k]); });
+        };
+        walk(tree);
+        var all = hits.concat(hits2);
+        if (!all.length) $('<div class="st-cfc-item" style="opacity:.6">').text('Nichts gefunden').appendTo($list);
+        all.slice(0, 200).forEach(function (it) { if (!it.group) it.group = it.spec.type === 'box' && !pou(it.spec.call) ? ['Operatoren'] : it.spec.type !== 'box' ? ['Elemente'] : null; itemRow(it, 0, true); });
+        if (all.length > 200) $('<div class="st-cfc-item" style="opacity:.6">').text('… ' + (all.length - 200) + ' weitere, Suche verfeinern').appendTo($list);
+        return;
+      }
+      var count = function (n) { var c = n.items.length; n.order.forEach(function (k) { c += count(n.kids[k]); }); return c; };
+      var draw = function (n, depth) {
+        n.order.forEach(function (k) {
+          var g = n.kids[k], open = !!openGrp[g.path];
+          $('<div class="st-cfc-grp' + (depth ? ' st-sub' : '') + '">').css('padding-left', (6 + depth * 10) + 'px')
+            .html('<i class="fa fa-caret-' + (open ? 'down' : 'right') + '"></i> ' + esc(g.name) + ' <small>' + count(g) + '</small>')
+            .on('click', function () { openGrp[g.path] = !open; renderList(); }).appendTo($list);
+          if (!open) return;
+          draw(g, depth + 1);
+          g.items.slice().sort(function (a, b) { return rank(g.path) === 0 ? 0 : a.label.localeCompare(b.label); }).forEach(function (it) { itemRow(it, depth + 1, false); });
+        });
+      };
+      draw(tree, 0);
+    }
+    $search.on('input', renderList);
+    $canvas.on('dragover', function (ev) { ev.preventDefault(); });
+    $canvas.on('drop', function (ev) {
+      var data = ev.originalEvent.dataTransfer.getData('text/plain');
+      if (!/^st-cfc:/.test(data)) return;
+      ev.preventDefault();
+      var m = toModel(ev.originalEvent);
+      add(JSON.parse(data.slice(7)), snap(m.x), snap(m.y));
+    });
+    function add(spec, x, y) {
+      change(function () {
+        var e = { id: newId(spec.type === 'comment' ? 'c' : 'e'), type: spec.type, x: x, y: y };
+        if (spec.type === 'box') { e.call = spec.call || '???'; e.order = nextOrder(); }
+        if (spec.type === 'input' || spec.type === 'output') e.expr = '';
+        if (spec.type === 'mark-source' || spec.type === 'mark-sink') e.name = 'Marke';
+        if (spec.type === 'comment') e.text = 'Kommentar';
+        plan.elements.push(e);
+        sel = {}; sel[e.id] = true; selLink = -1;
+      });
+      if (spec.type !== 'box') $props.find('input[type=text], textarea').first().focus();
+      else $canvas.focus();
+    }
+
+    // ---------- Eigenschaften ----------
+    function field(label, value, onInput, opts) {
+      opts = opts || {};
+      var $w = $('<span>').appendTo($props);
+      $('<label>').text(label).appendTo($w);
+      var $in = opts.area ? $('<textarea rows="2" style="width:340px; font-family:monospace">') : $('<input type="' + (opts.number ? 'number' : 'text') + '">').css('width', opts.width || '180px');
+      $in.val(value == null ? '' : value).appendTo($w);
+      if (opts.list) { var lid = 'st-cfc-dl-' + Math.random().toString(36).slice(2); var $dl = $('<datalist>').attr('id', lid).appendTo($w); opts.list.forEach(function (v) { $('<option>').attr('value', v).appendTo($dl); }); $in.attr('list', lid); }
+      if (opts.placeholder) $in.attr('placeholder', opts.placeholder);
+      var before = null;
+      $in.on('focus', function () { before = snapshot(); });
+      $in.on('input', function () { onInput($in.val()); redraw(); });
+      $in.on('change', function () { if (before && before !== snapshot()) pushUndo(before); before = snapshot(); });
+      $in.on('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter' && !opts.area) { $in.trigger('change'); $canvas.focus(); } });
+      return $in;
+    }
+    // Neu zeichnen ohne die Eigenschaften (sonst verliert das Eingabefeld den Fokus)
+    function redraw() { var keep = renderProps; renderProps = function () {}; render(); renderProps = keep; }
+    var propsH = 0;
+    function renderProps() {
+      renderPropsInner();
+      var h = $props.outerHeight(true);
+      if (h !== propsH) { propsH = h; if (typeof relayout === 'function') relayout(); }
+    }
+    function renderPropsInner() {
+      $props.empty();
+      var ids = Object.keys(sel);
+      if (selLink >= 0 && plan.links[selLink]) {
+        var l = plan.links[selLink];
+        $('<span>').text('Verbindung ' + l.from[0] + '.' + l.from[1] + ' → ' + l.to[0] + '.' + l.to[1]).appendTo($props);
+        var $neg = $('<label><input type="checkbox" style="width:auto; margin:0 4px 0 0"> negiert</label>').appendTo($props);
+        $neg.find('input').prop('checked', !!l.negate).on('change', function () { var v = this.checked; change(function () { if (v) l.negate = true; else delete l.negate; }); });
+        $('<button type="button" class="red-ui-button red-ui-button-small"><i class="fa fa-trash"></i> Löschen</button>').on('click', removeSelection).appendTo($props);
+        return;
+      }
+      if (ids.length !== 1) {
+        $('<span style="opacity:.65">').text(ids.length ? ids.length + ' Elemente ausgewählt' : 'Baustein aus der Liste ziehen. Verbinden: von Pin zu Pin ziehen. Rechtsklick auf einen Eingang negiert. Entf löscht, Ctrl+Z/Y, Ctrl+C/V, Leertaste oder Alt + Ziehen verschiebt die Ansicht, Ctrl + Mausrad zoomt.').appendTo($props);
+        return;
+      }
+      var e = el(ids[0]); if (!e) return;
+      var vars = declVars(plan.decl);
+      var names = vars.map(function (v) { return v.name; });
+      $('<b>').text(e.id).appendTo($props);
+      if (e.type === 'input') field('Variable oder Wert', e.expr, function (v) { e.expr = v; }, { list: names, width: '220px' });
+      else if (e.type === 'output') field('Variable', e.expr, function (v) { e.expr = v; }, { list: names, width: '220px' });
+      else if (e.type === 'mark-source' || e.type === 'mark-sink') field('Name', e.name, function (v) { e.name = v; });
+      else if (e.type === 'comment') field('Text', e.text, function (v) { e.text = v; }, { area: true });
+      else if (e.type === 'box') {
+        var all = catalog.ops.concat(CONV, catList.map(function (p) { return p.name; }));
+        field('Typ', e.call, function (v) { e.call = v; }, { list: all, width: '150px' }).on('change', function () { renderProps(); });
+        var p = pou(e.call);
+        if (p && p.kind === 'FUNCTION_BLOCK') {
+          var inst = vars.filter(function (v) { return v.type.toUpperCase() === String(e.call).toUpperCase(); }).map(function (v) { return v.name; });
+          field('Instanz', e.instance, function (v) { if (v.trim()) e.instance = v.trim(); else delete e.instance; }, { list: inst, width: '120px', placeholder: 'automatisch' });
+          if (e.instance && names.map(function (n) { return n.toUpperCase(); }).indexOf(e.instance.toUpperCase()) < 0) {
+            $('<button type="button" class="red-ui-button red-ui-button-small" title="Instanz unter VAR in die Deklaration eintragen">Deklarieren</button>').on('click', function () { declare(e.instance, e.call); }).appendTo($props);
+          }
+        }
+        var $o = field('Nummer', e.order, function (v) { var n = parseInt(v, 10); if (isFinite(n)) e.order = n; }, { number: true, width: '60px' });
+        $o.attr('min', 1);
+        $('<button type="button" class="red-ui-button red-ui-button-small" title="Früher ausführen"><i class="fa fa-arrow-left"></i></button>').on('click', function () { shiftOrder(e, -1); }).appendTo($props);
+        $('<button type="button" class="red-ui-button red-ui-button-small" title="Später ausführen"><i class="fa fa-arrow-right"></i></button>').on('click', function () { shiftOrder(e, 1); }).appendTo($props);
+        if (variadic(e.call)) field('Eingänge', e.inputs || 2, function (v) { var n = Math.min(32, Math.max(2, parseInt(v, 10) || 2)); e.inputs = n; }, { number: true, width: '55px' });
+        var $en = $('<label title="Box nur ausführen, wenn EN TRUE ist; ENO meldet die Ausführung"><input type="checkbox" style="width:auto; margin:0 4px 0 0"> EN/ENO</label>').appendTo($props);
+        $en.find('input').prop('checked', !!e.enEno).on('change', function () {
+          var v = this.checked;
+          change(function () {
+            if (v) e.enEno = true;
+            else { delete e.enEno; plan.links = plan.links.filter(function (l) { return !((l.to[0] === e.id && String(l.to[1]).toUpperCase() === 'EN') || (l.from[0] === e.id && String(l.from[1]).toUpperCase() === 'ENO')); }); }
+          });
+        });
+        if (!p || p.kind === 'FUNCTION') field('Ergebnistyp', e.resultType, function (v) { if (v.trim()) e.resultType = v.trim(); else delete e.resultType; }, { width: '90px', placeholder: 'automatisch' });
+        var open = pinsOf(e).ins.filter(function (pin) { return !driven(e.id, pin); });
+        if (open.length) {
+          $('<span style="opacity:.65">').text('Werte an offenen Eingängen:').appendTo($props);
+          open.forEach(function (pin) {
+            var params = e.params || {};
+            var key = Object.keys(params).filter(function (k) { return k.toUpperCase() === pin.toUpperCase(); })[0];
+            field(pin, key !== undefined ? params[key] : '', function (v) {
+              e.params = e.params || {};
+              Object.keys(e.params).forEach(function (k) { if (k.toUpperCase() === pin.toUpperCase()) delete e.params[k]; });
+              if (v.trim()) e.params[pin] = v; else if (!Object.keys(e.params).length) delete e.params;
+            }, { width: '90px', list: names });
+          });
+        }
+      }
+      if (errs[e.id]) $('<span class="st-err" style="color:var(--red-ui-text-color-error, #c00)">').text(errs[e.id].join(' · ')).appendTo($props);
+    }
+    function shiftOrder(e, dir) {
+      var boxes = plan.elements.filter(function (x) { return x.type === 'box'; }).sort(function (a, b) { return (a.order || 1e9) - (b.order || 1e9); });
+      boxes.forEach(function (b, i) { b.order = i + 1; });
+      var i = boxes.indexOf(e), j = i + dir;
+      if (j < 0 || j >= boxes.length) { render(); return; }
+      change(function () { var t = boxes[j].order; boxes[j].order = e.order; e.order = t; });
+    }
+    function declare(name, type) {
+      var d = decl.getValue();
+      var re = /(^|\n)VAR\s*\n([\s\S]*?)\nEND_VAR/;
+      if (re.test(d)) d = d.replace(re, function (m, a, b) { return a + 'VAR\n' + b + '\n\t' + name + ' : ' + type + ';\nEND_VAR'; });
+      else d = d.replace(/\s*$/, '') + '\nVAR\n\t' + name + ' : ' + type + ';\nEND_VAR';
+      decl.setValue(d, -1); plan.decl = d; renderProps();
+    }
+
+    // ---------- Server ----------
+    function lib() { var v = $('#node-input-library').val(); return v && v !== '_ADD_' ? v : ''; }
+    function getPlan() { plan.decl = decl.getValue(); return { format: 'st-cfc/1', pou: { name: 'CFC', kind: 'FUNCTION_BLOCK' }, decl: plan.decl, elements: plan.elements, links: plan.links }; }
+    function post(url, data, cb) {
+      $.ajax({ url: url, type: 'POST', contentType: 'application/json', data: JSON.stringify(data), success: cb, error: function () { cb({ ok: false, errors: [{ message: 'Keine Verbindung zu Node-RED' }], error: 'Keine Verbindung zu Node-RED' }); } });
+    }
+    function loadCatalog() {
+      $.getJSON('st-cfc/catalog', { library: lib(), lang: RED.i18n.lang() }, function (r) {
+        catalog.ops = r.ops || [];
+        catalog.opDocs = r.opDocs || {};
+        catalog.opPins = r.opPins || {};
+        catalog.pous = {};
+        catList = r.pous || [];
+        catList.forEach(function (p) { catalog.pous[p.name.toUpperCase()] = p; });
+        if (!r.ok && r.error) $result.html('<span class="st-err">Bibliothek: ' + esc(r.error) + '</span>');
+        renderList(); render();
+      }).fail(function () { renderList(); render(); });
+    }
+    function check(cb) {
+      $result.text('Prüfe …');
+      post('st-cfc/check', { plan: getPlan(), library: lib() }, function (r) {
+        errs = {};
+        var html = [];
+        (r.errors || []).forEach(function (e) {
+          if (e.element) { (errs[e.element] = errs[e.element] || []).push((e.pin ? e.pin + ': ' : '') + e.message); }
+          html.push('<div class="st-err" data-el="' + esc(e.element || '') + '"><i class="fa fa-times-circle"></i> ' + (e.element ? '<b>' + esc(e.element) + (e.pin ? '.' + esc(e.pin) : '') + '</b> ' : '') + esc(e.message) + '</div>');
+        });
+        (r.warnings || []).forEach(function (w) { html.push('<div class="st-warn" data-el="' + esc(w.element || '') + '"><i class="fa fa-exclamation-triangle"></i> ' + (w.element ? '<b>' + esc(w.element) + '</b> ' : '') + esc(w.message) + '</div>'); });
+        if (r.ok) {
+          var f = function (l) { return (l || []).map(function (v) { return v.name + ' : ' + v.type; }).join(', ') || '–'; };
+          html.unshift('<div style="color:var(--red-ui-text-color-success, green)"><b>OK.</b> Eingänge: ' + esc(f(r.inputs)) + ' · Ausgänge: ' + esc(f(r.outputs)) + '</div>');
+        }
+        $result.html(html.join(''));
+        relayout();
+        $result.find('[data-el]').on('click', function () { var id = $(this).attr('data-el'); if (id && id !== 'decl' && el(id)) { sel = {}; sel[id] = true; selLink = -1; center(el(id)); } else if (id === 'decl') decl.focus(); });
+        render();
+        if (cb) cb(r);
+      });
+    }
+    function center(e) { var r = svg.getBoundingClientRect(), g = geo(e); view.x = r.width / 2 - (e.x + g.w / 2) * view.k; view.y = r.height / 2 - (e.y + g.h / 2) * view.k; render(); }
+    function showSt() {
+      check(function (r) {
+        var $m = $('<div class="st-cfc-modal">').appendTo($canvas);
+        $('<div>').html('<b>Erzeugter ST-Code</b> (nur lesen) ').append($('<button type="button" class="red-ui-button red-ui-button-small" style="float:right"><i class="fa fa-times"></i></button>').on('click', function () { $m.remove(); $canvas.focus(); })).appendTo($m);
+        $('<pre>').text(r.st || 'Kein Code erzeugt, siehe Fehler unten.').appendTo($m);
+      });
+    }
+    function renumber(mode) {
+      post('st-cfc/renumber', { plan: getPlan(), mode: mode }, function (r) {
+        if (!r.ok) { RED.notify('Reihenfolge: ' + (r.error || 'Fehler'), 'error'); return; }
+        change(function () { var by = {}; r.plan.elements.forEach(function (e) { by[e.id] = e; }); plan.elements.forEach(function (e) { if (by[e.id] && e.type === 'box') e.order = by[e.id].order; }); });
+        RED.notify('Reihenfolge nach ' + (mode === 'position' ? 'Position' : 'Datenfluss') + ' gesetzt', 'success');
+      });
+    }
+    function exportPlan() {
+      var p = getPlan(); p.pou = { name: (node.name || $('#node-input-name').val() || 'CFC_Baustein').replace(/[^A-Za-z0-9_]/g, '_'), kind: 'FUNCTION_BLOCK' };
+      var blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = p.pou.name + '.cfc.json';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 100);
+    }
+    $file.on('change', function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        if (/\.xml$/i.test(f.name) || /^\s*<\?xml|^\s*<project/.test(rd.result)) { importXml(rd.result); return; }
+        try {
+          var p = JSON.parse(rd.result);
+          if (!p || !Array.isArray(p.elements)) throw new Error('Kein CFC-Plan');
+          pushUndo();
+          plan.elements = p.elements; plan.links = p.links || [];
+          if (typeof p.decl === 'string') { decl.setValue(p.decl, -1); plan.decl = p.decl; }
+          sel = {}; selLink = -1; errs = {}; fit();
+        } catch (e) { RED.notify('Import: ' + e.message, 'error'); }
+      };
+      rd.readAsText(f);
+      this.value = '';
+    });
+    // CFC aus einem Codesys-PLCopen-XML-Export uebernehmen
+    function importXml(xml) {
+      post('st-cfc/import', { xml: xml }, function (r) {
+        if (!r.ok) { RED.notify('Import: ' + (r.error || 'Fehler'), 'error'); return; }
+        var plans = (r.plans || []).filter(function (p) { return !p.error; });
+        if (!plans.length) { RED.notify('Keine CFC-Bausteine in der Datei gefunden', 'warning'); return; }
+        if (plans.length === 1) { applyImport(plans[0]); return; }
+        var $m = $('<div class="st-cfc-modal">').appendTo($canvas);
+        $('<div>').html('<b>CFC-Baustein wählen</b> ').append($('<button type="button" class="red-ui-button red-ui-button-small" style="float:right"><i class="fa fa-times"></i></button>').on('click', function () { $m.remove(); })).appendTo($m);
+        var $l = $('<div style="overflow:auto; margin-top:6px">').appendTo($m);
+        plans.forEach(function (p) {
+          $('<div class="st-cfc-item" style="cursor:pointer">').html(esc(p.pou.name) + '<small>' + esc(p.pou.kind) + ', ' + p.elements.length + ' Elemente</small>').on('click', function () { $m.remove(); applyImport(p); }).appendTo($l);
+        });
+      });
+    }
+    function applyImport(p) {
+      var d = p.decl || '';
+      // Funktion im Node: Rueckgabewert wird zum Ausgang
+      if (p.pou && p.pou.kind === 'FUNCTION') d = d.replace(/\s*$/, '') + '\nVAR_OUTPUT\n\t' + p.pou.name + ' : ' + (p.pou.returnType || 'INT') + ';\nEND_VAR';
+      pushUndo();
+      plan.elements = p.elements; plan.links = p.links || [];
+      decl.setValue(d, -1); plan.decl = d;
+      sel = {}; selLink = -1; errs = {}; fit();
+      var w = p.importWarnings || [];
+      $result.html('<div>' + esc(p.pou.name) + ' importiert.' + (p.pou.kind !== 'FUNCTION_BLOCK' ? ' (' + esc(p.pou.kind) + ' wird im Node als Funktionsbaustein ausgeführt.)' : '') + '</div>' +
+        w.map(function (x) { return '<div class="st-warn"><i class="fa fa-exclamation-triangle"></i> ' + esc(x) + '</div>'; }).join(''));
+      relayout();
+    }
+    if (!ro) $('#node-input-library').off('change.stcfc').on('change.stcfc', loadCatalog);
+
+    // ---------- Info-Dialog (Doppelklick auf eine Box) ----------
+    var info = null;
+    function showInfo(call, e) {
+      closeInfo();
+      var $d = $('<div class="st-cfc-info">').appendTo($root);
+      info = { $d: $d, e: e, call: call, tab: null, doc: null };
+      var $h = $('<div class="st-cfc-info-head">').appendTo($d);
+      $('<h3>').text(call).appendTo($h);
+      var $meta = $('<span style="opacity:.65">').appendTo($h);
+      var $vendor = $('<a class="red-ui-button red-ui-button-small" target="_blank" rel="noopener" style="display:none"><i class="fa fa-external-link"></i> Herstellerdokumentation</a>').appendTo($h);
+      $('<span style="flex:1">').appendTo($h);
+      $('<button type="button" class="red-ui-button red-ui-button-small"><i class="fa fa-times"></i> Schliessen</button>').on('click', closeInfo).appendTo($h);
+      var $tabs = $('<div class="st-cfc-info-tabs">').appendTo($d);
+      var $body = $('<div class="st-cfc-info-body">').appendTo($d).text('Lade …');
+      info.$body = $body;
+      $d.on('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); closeInfo(); } });
+      $d.attr('tabindex', 0).focus();
+      $.getJSON('st-cfc/doc', { library: lib(), name: call, lang: RED.i18n.lang() }, function (d) {
+        if (!info || info.$d !== $d) return;
+        if (!d.ok) { $body.text(d.error || 'Keine Beschreibung'); return; }
+        info.doc = d;
+        $meta.text([d.kind, (d.group || []).join(' / '), d.file ? L('Datei') + ' ' + d.file : ''].filter(Boolean).join(' · '));
+        if (d.url) $vendor.attr('href', d.url).html('<i class="fa fa-external-link"></i> ' + (d.vendor ? d.vendor + '-' : '') + 'Dokumentation').show();
+        var isFb = e && pou(call) && pou(call).kind === 'FUNCTION_BLOCK';
+        var tabs = [['desc', 'Beschreibung']];
+        if (d.plan) tabs.push(['plan', 'CFC-Plan']);
+        tabs.push(['code', d.cfc ? 'Code (aus CFC erzeugt)' : 'Code']);
+        if (e) tabs.push(['online', isFb ? 'Instanz online' : 'Online']);
+        tabs.forEach(function (t) {
+          $('<a>').text(t[1]).attr('data-t', t[0]).on('click', function () { showTab(t[0]); }).appendTo($tabs);
+        });
+        // wie in Codesys: ein CFC-Baustein oeffnet seinen Plan, online mit den Werten dieser Instanz
+        showTab(d.plan ? 'plan' : e && onl.data ? 'online' : 'desc');
+      }).fail(function () { $body.text('Keine Verbindung zu Node-RED'); });
+    }
+    function closeInfo() { if (info) { if (info.nested) info.nested.destroy(); info.$d.remove(); info = null; $canvas.focus(); } }
+    function showTab(t) {
+      if (!info || !info.doc) return;
+      info.tab = t;
+      info.$d.find('.st-cfc-info-tabs a').removeClass('st-act').filter('[data-t="' + t + '"]').addClass('st-act');
+      if (info.nested) { info.nested.destroy(); info.nested = null; }
+      var d = info.doc, $b = info.$body.empty().css('padding', t === 'plan' ? '0' : '');
+      if (t === 'desc') {
+        String(d.text || 'Keine Beschreibung vorhanden.').split(/\n{2,}/).forEach(function (para) { $('<p>').text(para).appendTo($b); });
+        (d.imgs || []).forEach(function (src) { $('<img>').attr('src', /^https?:/.test(src) ? src : 'st-cfc/img?f=' + encodeURIComponent(src)).attr('alt', '').on('error', function () { $(this).remove(); }).appendTo($b); });
+        if (d.pins && d.pins.length) {
+          var $t = $('<table><thead><tr><th>Pin</th><th>Typ</th><th>Art</th><th>Beschreibung</th></tr></thead><tbody></tbody></table>').appendTo($b);
+          d.pins.forEach(function (p) {
+            $('<tr>').append($('<td class="st-mono">').text(p.name), $('<td class="st-mono">').text(p.type || ''), $('<td>').text((p.section || '').replace('VAR_', '')), $('<td>').text(p.doc || '')).appendTo($t.find('tbody'));
+          });
+        }
+        if (d.vendor === 'OSCAT') $('<p style="font-size:11px; opacity:.6">').text('Beschreibung aus der OSCAT-Dokumentation (Eclipse Public License 2.0), oscat.readthedocs.io').appendTo($b);
+      } else if (t === 'code') {
+        if (d.source) $('<pre>').text(d.source).appendTo($b);
+        else $('<p>').text(pou(info.call) && pou(info.call).system ? 'Eingebauter Standardbaustein, kein Quelltext.' : 'Operator, kein Quelltext.').appendTo($b);
+      } else if (t === 'online') {
+        renderInfoOnline();
+      } else if (t === 'plan') {
+        var isFb = info.e && pou(info.call) && pou(info.call).kind === 'FUNCTION_BLOCK';
+        var instPrefix = info.e && isFb ? prefix + (info.e.instance || '_cfc_' + sid(info.e.id)) + '.' : null;
+        var $c = $('<div style="height:100%; display:flex; flex-direction:column; padding:6px; box-sizing:border-box">').appendTo($b);
+        info.nested = new CfcEditor(node, $c, { readOnly: true, plan: d.plan, catalog: { catalog: catalog, list: catList }, prefix: instPrefix || '\u0000' });
+        info.nested.fillHeight();
+        if (onl.data && instPrefix) info.nested.refresh(onl);
+      }
+    }
+    function renderInfoOnline() {
+      if (!info || info.tab !== 'online') return;
+      var $b = info.$body.empty(), e = info.e;
+      if (!onl.data) {
+        $('<p>').text('Nicht online. Mit dem Knopf «Online» in der Werkzeugleiste verbinden, dann stehen hier die Werte der Instanz.').appendTo($b);
+        $('<button type="button" class="red-ui-button red-ui-button-small"><i class="fa fa-plug"></i> Online gehen</button>').on('click', onlineStart).appendTo($b);
+        return;
+      }
+      var p = pou(e.call), rows = [], inst = null;
+      if (p && p.kind === 'FUNCTION_BLOCK') {
+        inst = (prefix + (e.instance || '_cfc_' + sid(e.id))).toUpperCase() + '.';
+        onl.data.rows.forEach(function (r) { if (!r.g && r.p.toUpperCase().indexOf(inst) === 0) rows.push(r); });
+        $('<p>').html('Instanz <b>' + esc(e.instance || '_cfc_' + sid(e.id)) + '</b> (' + esc(e.call) + '), Werte des deployten Bausteins. Wert anklicken zum Schreiben oder Forcen.').appendTo($b);
+      } else {
+        var r = rowOf('_cfc_' + sid(e.id)); if (r) rows.push(r);
+        if (e.enEno) { var r2 = rowOf('_cfc_' + sid(e.id) + '_ENO'); if (r2) rows.push(r2); }
+      }
+      if (!rows.length) { $('<p>').text('Keine Werte gefunden. Ist der aktuelle Plan deployt?').appendTo($b); return; }
+      var $t = $('<table><thead><tr><th>Variable</th><th>Typ</th><th>Wert</th></tr></thead><tbody></tbody></table>').appendTo($b);
+      rows.forEach(function (r) {
+        var short = inst && r.p.toUpperCase().indexOf(inst) === 0 ? r.p.slice(inst.length) : r.p.replace(/^.*\./, '');
+        var $v = $('<td class="st-mono">').text(r.v + (r.f ? ' F' : '')).toggleClass('st-on-true', r.v === 'TRUE').toggleClass('st-on-false', r.v === 'FALSE').toggleClass('st-on-forced', !!r.f);
+        if (!r.c) $v.css('cursor', 'pointer').on('click', function (ev) { onlineEdit(e, r, ev); });
+        $('<tr>').append($('<td class="st-mono">').text(short), $('<td class="st-mono">').text(r.t), $v).appendTo($t.find('tbody'));
+      });
+    }
+
+    // ---------- Online: Live-Werte des deployten Bausteins ----------
+    var onl = { timer: null, data: null, rows: {}, busy: false };
+    var sid = function (id) { return String(id).replace(/[^A-Za-z0-9_]/g, '_'); };
+    function rowOf(path) { return onl.rows[(prefix + String(path)).replace(/\s+/g, '').toUpperCase()] || null; }
+    // Verschachtelte Ansicht: Werte kommen vom aeusseren Editor
+    self.refresh = function (src) {
+      onl.data = src && src.data ? src.data : null;
+      onl.rows = src && src.data ? src.rows : {};
+      if (info && info.nested) info.nested.refresh(src);
+      if (info && info.tab === 'online' && !$root.find('.st-cfc-onpop').length) renderInfoOnline();
+      redraw();
+    };
+    // Wert an einem Ausgangspin: Pfad wie im erzeugten ST-Code
+    function srcValue(id, pin, depth) {
+      var e = el(id); if (!e || (depth || 0) > 20) return null;
+      var P = String(pin).toUpperCase();
+      if (e.type === 'input') {
+        var r = rowOf(e.expr);
+        if (r) return r;
+        var x = String(e.expr || '').trim();
+        return x && !/^[A-Za-z_]/.test(x) || /^(TRUE|FALSE)$/i.test(x) ? { v: x.toUpperCase() === 'TRUE' || x.toUpperCase() === 'FALSE' ? x.toUpperCase() : x, lit: true } : null;
+      }
+      if (e.type === 'mark-sink') {
+        var srcMark = plan.elements.filter(function (m) { return m.type === 'mark-source' && String(m.name || '').toUpperCase() === String(e.name || '').toUpperCase(); })[0];
+        var l = srcMark && plan.links.filter(function (k) { return k.to[0] === srcMark.id; })[0];
+        if (!l) return null;
+        var v = srcValue(l.from[0], l.from[1], (depth || 0) + 1);
+        if (v && l.negate && (v.v === 'TRUE' || v.v === 'FALSE')) v = { v: v.v === 'TRUE' ? 'FALSE' : 'TRUE', f: v.f };
+        return v;
+      }
+      if (e.type !== 'box') return null;
+      if (P === 'ENO' && e.enEno) return rowOf('_cfc_' + sid(e.id) + '_ENO');
+      var p = pou(e.call);
+      if (p && p.kind === 'FUNCTION_BLOCK') return rowOf((e.instance || '_cfc_' + sid(e.id)) + '.' + pin);
+      return rowOf('_cfc_' + sid(e.id));
+    }
+    function badge(x, y, r, anchorEnd, onClick) {
+      var t = String(r.v) + (r.f ? ' F' : '');
+      if (t.length > 24) t = t.slice(0, 23) + '…';
+      var w = t.length * 6.6 + 8;
+      var cls = r.f ? ' st-ovb-x' : r.v === 'TRUE' ? ' st-ovb-t' : r.v === 'FALSE' ? ' st-ovb-f' : '';
+      var gx = anchorEnd ? x - w : x;
+      var g = S('g', { class: 'st-ovg' }, gEls);
+      S('rect', { x: gx, y: y - 7, width: w, height: 14, rx: 3, class: 'st-ovb' + cls }, g);
+      S('text', { x: gx + 4, y: y + 4, class: 'st-ovt' + (r.f ? ' st-ovt-x' : '') }, g, t);
+      if (onClick) { g.style.cursor = 'pointer'; g.addEventListener('mousedown', function (ev) { ev.stopPropagation(); }); g.addEventListener('click', onClick); }
+    }
+    function drawOnline() {
+      plan.elements.forEach(function (e) {
+        var g = geo(e);
+        if (e.type === 'input') {
+          var r = rowOf(e.expr);
+          if (r) badge(e.x + g.w + STUB + 4, e.y - 2, r, false, function (ev) { onlineEdit(e, r, ev); });
+        } else if (e.type === 'output') {
+          var ro = rowOf(e.expr);
+          if (ro) badge(e.x + g.w + 4, e.y + 10, ro, false, function (ev) { onlineEdit(e, ro, ev); });
+        } else if (e.type === 'box') {
+          g.outs.forEach(function (pp) {
+            var v = srcValue(e.id, pp.name);
+            if (v && v.v !== 'TRUE' && v.v !== 'FALSE') badge(e.x + pp.x + 4, e.y + pp.y - 9, v, false);
+            else if (v && !plan.links.some(function (l) { return l.from[0] === e.id && String(l.from[1]).toUpperCase() === pp.name.toUpperCase(); })) badge(e.x + pp.x + 4, e.y + pp.y - 9, v, false);
+          });
+        }
+      });
+    }
+    function onlineEdit(e, r, ev) {
+      ev.stopPropagation();
+      $root.find('.st-cfc-onpop').remove();
+      if (r.c) { RED.notify('Konstante, nicht schreibbar', 'warning'); return; }
+      var $host = info ? $root : $canvas;
+      var cr = $host[0].getBoundingClientRect();
+      var $p = $('<div class="st-cfc-onpop">').css({ left: Math.max(4, ev.clientX - cr.left - 20) + 'px', top: Math.max(4, ev.clientY - cr.top + 12) + 'px', zIndex: 9 }).appendTo($host);
+      var bool = r.t === 'BOOL';
+      var start = bool ? (r.v === 'TRUE' ? 'FALSE' : 'TRUE') : (/^STRING/.test(r.t || '') ? String(r.v).replace(/^'([\s\S]*)'$/, '$1') : r.v);
+      $('<b>').text(r.p).appendTo($p);
+      var $in = $('<input type="text">').val(start).appendTo($p);
+      var send = function (action) {
+        $.ajax({ url: 'st-function/' + node.id + '/online', type: 'POST', contentType: 'application/json', data: JSON.stringify({ action: action, path: r.p, value: $in.val() }),
+          success: function (res) { if (!res.ok) { RED.notify('Online: ' + res.error, 'error'); return; } $p.remove(); poll(); },
+          error: function () { RED.notify('Online: keine Verbindung', 'error'); } });
+      };
+      $('<button type="button" class="red-ui-button red-ui-button-small">Schreiben</button>').on('click', function () { send('write'); }).appendTo($p);
+      $('<button type="button" class="red-ui-button red-ui-button-small">Forcen</button>').on('click', function () { send('force'); }).appendTo($p);
+      if (r.f) $('<button type="button" class="red-ui-button red-ui-button-small">Aufheben</button>').on('click', function () { send('unforce'); }).appendTo($p);
+      $('<button type="button" class="red-ui-button red-ui-button-small"><i class="fa fa-times"></i></button>').on('click', function () { $p.remove(); $canvas.focus(); }).appendTo($p);
+      $in.on('keydown', function (k) { k.stopPropagation(); if (k.key === 'Enter') send(k.ctrlKey ? 'force' : 'write'); if (k.key === 'Escape') { $p.remove(); $canvas.focus(); } });
+      $in.focus().select();
+    }
+    function poll() {
+      if (onl.busy) return; onl.busy = true;
+      $.ajax({ url: 'st-function/' + node.id + '/online', type: 'GET', dataType: 'json',
+        success: function (d) {
+          onl.busy = false;
+          if (!onl.timer) return;
+          if (!d.ok) { onl.data = null; onl.rows = {}; $onInfo.css('color', 'var(--red-ui-text-color-error, #c00)').text(d.error || 'nicht online'); redraw(); return; }
+          onl.data = d; onl.rows = {};
+          d.rows.forEach(function (r) { if (!r.g) onl.rows[r.p.replace(/\s+/g, '').toUpperCase()] = r; });
+          var same = window.stCodeHash ? window.stCodeHash(JSON.stringify(getPlan())) === d.hash : true;
+          $onInfo.css('color', '').html('<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#2e7d32"></span> online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe') +
+            (d.forces.length ? ' · <b style="color:#c62828">' + d.forces.length + ' geforct</b> <a href="#" class="st-cfc-unf">aufheben</a>' : '') +
+            (same ? '' : ' · <b style="color:#e65100">Plan geändert, Werte gelten für die deployte Version</b>'));
+          if (info && info.tab === 'online' && !$root.find('.st-cfc-onpop').length) renderInfoOnline();
+          if (info && info.nested) info.nested.refresh(onl);
+          $onInfo.find('.st-cfc-unf').on('click', function (ev) { ev.preventDefault(); $.ajax({ url: 'st-function/' + node.id + '/online', type: 'POST', contentType: 'application/json', data: JSON.stringify({ action: 'unforceAll' }), success: poll }); });
+          redraw();
+        },
+        error: function () { onl.busy = false; $onInfo.css('color', 'var(--red-ui-text-color-error, #c00)').text('keine Verbindung zu Node-RED'); } });
+    }
+    function onlineStart() {
+      if (onl.timer) return;
+      onl.timer = setInterval(poll, 500);
+      $onBtn.addClass('primary').html('<i class="fa fa-plug"></i> Offline');
+      poll();
+    }
+    function onlineStop() {
+      if (onl.timer) clearInterval(onl.timer);
+      onl.timer = null; onl.data = null; onl.rows = {};
+      $onBtn.removeClass('primary').html('<i class="fa fa-plug"></i> Online');
+      $onInfo.text(''); $canvas.find('.st-cfc-onpop').remove();
+      if (info && info.nested) info.nested.refresh(null);
+      redraw();
+    }
+
+    // ---------- Vollbild ----------
+    function isNative() { return document.fullscreenElement === $root[0]; }
+    function setFullUi(on) {
+      $root.toggleClass('st-cfc-full', on).toggleClass('st-cfc-native', on && isNative());
+      $fullBtn.html('<i class="fa ' + (on ? 'fa-compress' : 'fa-expand') + '"></i> ' + (on ? 'Vollbild beenden' : 'Vollbild'));
+      setTimeout(function () { self.layout(); }, 30);
+    }
+    function toggleFull() {
+      if (isNative()) { document.exitFullscreen(); return; }
+      if ($root.hasClass('st-cfc-full')) { setFullUi(false); return; }
+      var r = $root[0];
+      if (r.requestFullscreen) r.requestFullscreen().then(function () { setFullUi(true); }).catch(function () { setFullUi(true); });
+      else setFullUi(true);
+    }
+    function onFsChange() { if (!isNative() && $root.hasClass('st-cfc-native')) setFullUi(false); }
+    document.addEventListener('fullscreenchange', onFsChange);
+    $root.on('keydown', function (ev) { if (ev.key === 'Escape' && $root.hasClass('st-cfc-full') && !isNative()) { ev.stopPropagation(); setFullUi(false); } });
+
+    // ---------- Groesse ----------
+    var height = 420;
+    self.fillHeight = function () {
+      var h = $root.parent().height() - $tb.outerHeight(true) - $declWrap.outerHeight(true) - 16;
+      $main.css('height', Math.max(200, h) + 'px');
+      setTimeout(fit, 30);
+    };
+    self.layout = function () {
+      if (ro) { self.fillHeight(); return; }
+      var full = $root.hasClass('st-cfc-full');
+      var h = full ? $root.height() - $tb.outerHeight(true) - $declWrap.outerHeight(true) - $props.outerHeight(true) - $result.outerHeight(true) - 30 : height;
+      $main.css('height', Math.max(240, h) + 'px');
+      if (decl.resize) decl.resize();
+    };
+    var lastAvail = null;
+    function relayout() { if (!self.layout) return; if (lastAvail !== null) self.resize(lastAvail); else self.layout(); }
+    self.resize = function (avail) {
+      lastAvail = avail;
+      var other = $tb.outerHeight(true) + $declWrap.outerHeight(true) + $props.outerHeight(true) + $result.outerHeight(true) + 24;
+      height = Math.max(300, avail - other);
+      self.layout();
+    };
+    self.getPlan = getPlan;
+    self.destroy = function () {
+      if (!ro) $('#node-input-library').off('change.stcfc');
+      closeInfo();
+      onlineStop();
+      document.removeEventListener('fullscreenchange', onFsChange);
+      if (isNative()) { try { document.exitFullscreen(); } catch (e) { /* schon zu */ } }
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      clearTimeout(declTimer);
+      decl.destroy();
+      $root.removeClass('st-cfc-full');
+    };
+    self._debug = { plan: function () { return plan; }, select: function (id) { sel = {}; if (id) sel[id] = true; render(); }, view: function () { return view; }, errors: function () { return errs; } };
+
+    self.layout();
+    if (!ro) renderList();
+    render();
+    if (!ro) loadCatalog();
+    setTimeout(fit, 50);
+  }
+  window.StCfcEditor = CfcEditor;
+
+  RED.nodes.registerType('st-cfc', {
+    category: 'function',
+    color: '#E2D96E',
+    defaults: {
+      name: { value: '' },
+      library: { value: '', type: 'st-library', required: false },
+      plan: { value: JSON.stringify(DEFAULT_PLAN) },
+      mode: { value: 'msg' },
+      cycle: { value: 100, validate: RED.validators.number() },
+      emit: { value: 'always' },
+      outmode: { value: 'object' },
+      outputs: { value: 1 },
+      inList: { value: [] },
+      outList: { value: [] },
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: 'font-awesome/fa-sitemap',
+    paletteLabel: 'CFC',
+    label: function () { return this.name || 'CFC'; },
+    inputLabels: function () {
+      var l = this.inList || [];
+      return l.length ? 'Eingänge: ' + l.map(function (v) { return v.name; }).join(', ') : 'keine Eingänge';
+    },
+    outputLabels: function (i) {
+      if (this.outmode !== 'split') return 'alle Ausgänge als Objekt';
+      var v = (this.outList || [])[i];
+      return v ? v.name + ' : ' + v.type : '';
+    },
+    oneditprepare: function () {
+      $('#node-input-mode').on('change', function () { $('.st-cycle-row').toggle($(this).val() === 'cycle'); }).trigger('change');
+      this.__cfc = new CfcEditor(this, $('#st-cfc-root'));
+    },
+    oneditsave: function () {
+      var p = this.__cfc.getPlan();
+      this.plan = JSON.stringify(p);
+      var d = window.stParseDecl ? window.stParseDecl(p.decl) : { inputs: [], outputs: [] };
+      this.inList = d.inputs;
+      this.outList = d.outputs;
+      $('#node-input-outputs').val($('#node-input-outmode').val() === 'split' ? d.outputs.length : 1);
+      this.__cfc.destroy(); delete this.__cfc;
+    },
+    oneditcancel: function () { if (this.__cfc) { this.__cfc.destroy(); delete this.__cfc; } },
+    oneditresize: function (size) {
+      if (!this.__cfc) return;
+      var rows = $('#dialog-form>div.form-row:not(.st-cfc-row)');
+      var avail = $('#dialog-form').height();
+      for (var i = 0; i < rows.length; i++) avail -= $(rows[i]).outerHeight(true);
+      this.__cfc.resize(avail);
+    },
+  });
+})();
+</script>
+
+<script type="text/html" data-template-name="st-cfc">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-library"><i class="fa fa-book"></i> Bibliothek</label>
+    <input type="text" id="node-input-library">
+  </div>
+  <div class="form-row">
+    <label for="node-input-mode"><i class="fa fa-refresh"></i> Ausführung</label>
+    <select id="node-input-mode" style="width:34%">
+      <option value="msg">bei jeder Nachricht</option>
+      <option value="cycle">zyklisch wie eine SPS-Task</option>
+    </select>
+    <span class="st-cycle-row"><input type="text" id="node-input-cycle" style="width:70px"> ms</span>
+  </div>
+  <div class="form-row">
+    <label for="node-input-emit"><i class="fa fa-sign-out"></i> Ausgabe</label>
+    <select id="node-input-emit" style="width:34%">
+      <option value="always">nach jedem Durchlauf</option>
+      <option value="change">nur bei Änderung</option>
+    </select>
+    <select id="node-input-outmode" style="width:34%">
+      <option value="object">ein Ausgang, alle Werte als Objekt</option>
+      <option value="split">ein Ausgang pro VAR_OUTPUT</option>
+    </select>
+    <input type="hidden" id="node-input-outputs">
+  </div>
+  <div class="form-row st-cfc-row">
+    <div id="st-cfc-root"></div>
+  </div>
+</script>
+

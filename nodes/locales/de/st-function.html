@@ -1,0 +1,59 @@
+<script type="text/html" data-help-name="st-function">
+  <p>Führt Structured Text (IEC 61131-3, Codesys-Dialekt) aus. Wie in Codesys stehen oben die <b>Deklaration</b> (<code>VAR_INPUT</code>, <code>VAR_OUTPUT</code>, <code>VAR</code> …) und darunter der <b>Code</b>. Die Deklaration lässt sich mit einem Klick auf die Überschrift einklappen. Ältere Nodes, bei denen alles in einem Feld stand, werden beim Öffnen automatisch aufgeteilt.</p>
+  <h3>Eingänge</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Werte für <code>VAR_INPUT</code>, z. B. <code>{"Freigabe": true, "Temp_Aussen": 3.5}</code>. Gross-/Kleinschreibung egal. Strukturen als verschachtelte Objekte.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Name eines Eingangs: dann wird <code>payload</code> genau diesem Eingang zugewiesen.</dd>
+    <dt class="optional">reset <span class="property-type">boolean</span></dt>
+    <dd><code>true</code> setzt alle Variablen auf ihre Startwerte zurück.</dd>
+  </dl>
+  <h3>Ausgänge</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Alle <code>VAR_OUTPUT</code> als Objekt.</dd>
+  </dl>
+  <h3>Ganze Nachrichten empfangen</h3>
+  <p>Deklariert das Programm <code>MSG_TOPIC : STRING</code>, steht darin bei jeder Nachricht <code>msg.topic</code>.
+  Gibt es <code>MSG_PAYLOAD</code>, wird ihm bei jeder Nachricht die ganze <code>msg.payload</code> zugewiesen. Bei einer Struktur werden die JSON-Felder nach Namen zugeordnet, fehlende Felder bekommen den Startwert.
+  So kann ein Baustein z. B. alle Meldungen von <code>shelly/+/+/status/+</code> auswerten.</p>
+  <h3>Nachrichten senden</h3>
+  <p>Ein <code>VAR_OUTPUT</code> vom Typ einer Struktur mit den Feldern <code>Topic</code> und <code>Payload</code> wird (bei „ein Ausgang pro VAR_OUTPUT“) als eigene Nachricht gesendet: <code>msg.topic</code> = Topic, <code>msg.payload</code> = Payload.
+  Ist <code>Topic</code> leer, wird nichts gesendet. Ein <code>ARRAY OF</code> solcher Strukturen sendet mehrere Nachrichten; bei „nur bei Änderung“ nur die geänderten Elemente.</p>
+  <h3>Systemzeit</h3>
+  <p><code>NOW()</code> liefert die lokale Zeit als <code>DT</code>, <code>WEEKDAY(dt)</code> den Wochentag (1 = Montag … 7 = Sonntag). Mit <code>DT_TO_TOD(NOW())</code> erhält man die Uhrzeit.</p>
+  <h3>RETAIN</h3>
+  <p>Variablen in <code>VAR RETAIN</code>, <code>VAR_OUTPUT RETAIN</code> oder <code>PERSISTENT</code> werden im Node-Kontext gespeichert und nach einem Neustart wiederhergestellt (Speicher siehe Bibliothek). <code>msg.reset = true</code> behält sie, <code>msg.reset = "kalt"</code> setzt auch sie zurück.</p>
+  <h3>Ausgänge einzeln</h3>
+  <p>Mit „ein Ausgang pro VAR_OUTPUT“ bekommt der Node rechts einen Port je Ausgang, in der Reihenfolge der Deklaration.
+  Jeder Port liefert <code>msg.payload</code> = Wert und <code>msg.topic</code> = Name. Mit der Maus über einem Port steht der Name.</p>
+  <h3>Beschriftete Eingänge</h3>
+  <p>Mit dem Node <b>ST-Eingang</b> vor dem ST-Baustein wählst du den Eingang aus einer Liste. Mehrere ST-Eingänge können am selben ST-Baustein hängen.</p>
+  <h3>Ausführung</h3>
+  <p><b>bei jeder Nachricht</b>: ein Durchlauf pro eingehender Nachricht.<br>
+  <b>zyklisch</b>: läuft im festen Takt wie eine SPS-Task; Nachrichten setzen nur die Eingänge. Timer und Flanken verhalten sich so wie auf der Steuerung.</p>
+  <h3>Bibliothek</h3>
+  <p>Mit einer <code>st-library</code> stehen alle Bausteine, Typen und GVLs aus einem Codesys-Export zur Verfügung. Ohne Bibliothek gibt es die Standardbausteine
+  <code>TON, TOF, TP, R_TRIG, F_TRIG, SR, RS, CTU, CTD, CTUD</code> und die IEC-Funktionen.</p>
+  <h3>Statusanzeige</h3>
+  <p>Hat das Programm einen <code>STRING</code>-Ausgang <code>Zustand</code> (oder <code>Status</code>), steht dessen Text ungekürzt unter dem Node.
+  Beginnt der Text mit <code>FEHLER</code> oder <code>ALARM</code>, wird der Punkt rot, bei <code>BEOBACHTUNG</code> oder <code>WARNUNG</code> gelb.</p>
+  <h3>Online-Modus</h3>
+  <p>Der Knopf <b>Online</b> verbindet den Editor mit dem deployten Baustein, wie das Einloggen in Codesys.
+  Die aktuellen Werte stehen dann direkt im Code hinter den Variablen (blau = TRUE, rot = geforct) und in der Tabelle darunter,
+  auch für Instanzen wie <code>TON</code> und die GVL-Variablen, die der Code verwendet.</p>
+  <ul>
+    <li><b>Schreiben:</b> Wert anklicken, eingeben, <i>Schreiben</i> (oder Enter). Der Wert gilt ab dem nächsten Zyklus, die Logik kann ihn danach wieder ändern.</li>
+    <li><b>Forcen:</b> <i>Forcen</i> (oder Ctrl+Enter). Der Wert wird vor und nach jedem Zyklus gesetzt, bis er aufgehoben wird. Geforcte GVL-Werte gelten für alle Bausteine der Bibliothek. Unter dem Node steht dann <code>F</code>.</li>
+    <li>Nach einem Deploy sind alle Forcen aufgehoben.</li>
+  </ul>
+  <h3>Simulation</h3>
+  <p>Im Online-Modus lässt sich die <b>Simulation</b> der ganzen Bibliothek einschalten. Dann werden Befehle an Geräte
+  (Ausgänge mit <code>Topic</code>/<code>Payload</code>) nicht gesendet, sondern im Editor angezeigt. Mit dem <b>Zeitraffer</b> laufen SPS-Zeit,
+  <code>NOW()</code>, Timer und zyklische Bausteine schneller, z. B. x60: eine <code>T#15M</code>-Verzögerung dauert 15 s.
+  Die Simulation gilt bis zum Ausschalten oder zum nächsten Deploy. Nach einem Zeitraffer springt <code>NOW()</code> wieder auf die echte Zeit.</p>
+  <p>Der Knopf <b>Prüfen</b> übersetzt den Code und zeigt Fehler mit Zeilennummer. Eine neue Bibliothek muss dafür einmal deployt sein.</p>
+  <h3>Hinweis</h3>
+  <p>Node-RED ist nicht echtzeitfähig. Nicht für Sicherheitsfunktionen verwenden.</p>
+</script>

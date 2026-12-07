@@ -1,0 +1,26 @@
+<script type="text/html" data-help-name="st-library">
+  <p>Lädt eine Bibliothek aus Codesys-Bausteinen, damit sie in <code>st-function</code>-Nodes verwendet werden kann.</p>
+  <h3>Quelle</h3>
+  <p>Codesys-Export (Rechtsklick auf Ordner &gt; Exportieren), PLCopenXML, einzelne <code>.st</code>-Dateien oder ein Ordner.
+  Übernommen werden ST-Bausteine, Datentypen und GVLs. Visualisierungen werden übersprungen.</p>
+  <h3>OSCAT</h3>
+  <p>Bindet die freie Bibliothek OSCAT BASIC 3.35 und BUILDING 1.00 ein (rund 600 Bausteine: Regler, Filter, Heizkurve, Taupunkt, Kalender, Sonnenstand, Jalousie, Pumpen usw.).
+  Dafür muss zusätzlich das Paket <code>node-red-contrib-oscat</code> installiert sein. Eigene Bausteine mit gleichem Namen haben Vorrang.
+  OSCAT: <a href="https://www.oscat.de" target="_blank">www.oscat.de</a></p>
+  <h3>Konstanten</h3>
+  <p>Konstanten, die in Arraygrenzen verwendet werden, aber in einer nicht exportierten GVL stehen. Eine pro Zeile: <code>Name := Wert</code>.</p>
+  <h3>Ergänzungen</h3>
+  <p>Zusätzlicher ST-Code, z. B. globale Variablen aus dem Projekt, die nicht im Export enthalten sind:</p>
+  <pre>VAR_GLOBAL
+  Takt : tTakt;
+END_VAR</pre>
+  <p>Alle ST-Nodes mit derselben Bibliothek teilen sich deren <code>VAR_GLOBAL</code>, genau wie die Programme einer SPS.</p>
+  <h3>RETAIN-Speicher</h3>
+  <p>Variablen in <code>VAR_GLOBAL RETAIN</code> bzw. <code>PERSISTENT</code> werden alle 30 s und beim Beenden im Node-RED-Kontext gespeichert.
+  Damit sie einen Neustart überleben, muss in <code>settings.js</code> ein dateibasierter Kontextspeicher eingerichtet sein (z. B. <code>file: { module: "localfilesystem" }</code>); dessen Name kommt in dieses Feld.</p>
+  <h3>global.get("st")</h3>
+  <p>Macht die GVLs für Function-Nodes sichtbar, z. B. <code>global.get("st").Ergaenzungen.Raum[0].Ist</code>. Achtung: Arrays beginnen in JavaScript bei 0.</p>
+  <p>Fehler und Hinweise beim Laden stehen im Node-RED-Log.</p>
+  <h3>Sprache</h3>
+  <p>Die Texte im Editor folgen der Sprache des Node-RED-Editors (Deutsch oder Englisch). Log-Meldungen folgen der Sprache der Laufzeit; mit der Umgebungsvariable <code>ST_LANG=de</code> bzw. <code>ST_LANG=en</code> lässt sie sich fest einstellen.</p>
+</script>

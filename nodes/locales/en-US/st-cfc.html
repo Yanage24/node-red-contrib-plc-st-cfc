@@ -1,0 +1,26 @@
+<script type="text/html" data-help-name="st-cfc">
+  <p>Block as a CFC chart (Continuous Function Chart) like in Codesys. Runs like the ST node: the chart is translated into Structured Text and executed with the same runtime.</p>
+  <h3>Usage</h3>
+  <ul>
+    <li><b>Declaration</b> at the top as in Codesys: <code>VAR_INPUT</code> and <code>VAR_OUTPUT</code> are the inputs and outputs of the node.</li>
+    <li><b>Blocks:</b> drag them from the list on the right onto the canvas or click them: input, output, connection marks, comment, operators (AND, ADD, GT, SEL, LIMIT, ...), standard blocks (TON, R_TRIG, CTU, ...) and all blocks of the library, including other CFC charts.</li>
+    <li><b>Connect:</b> drag from one pin to another. Dragging away from a connected input releases the connection.</li>
+    <li><b>Negate:</b> right-click a connected input.</li>
+    <li><b>Execution order:</b> fixed numbers as in Codesys (blue number on the box). Change them in the properties area below or move them with the arrows. <i>Data flow</i> and <i>Position</i> renumber everything.</li>
+    <li><b>Feedback:</b> if a box reads a value that is only calculated later in the cycle, it gets the value from the previous cycle.</li>
+    <li><b>Properties</b> of the selected box below: type, instance (empty = automatic), number, number of inputs, values at open inputs (e.g. <code>PT = T#30S</code>).</li>
+    <li><b>Keys:</b> Del deletes, Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+A, arrow keys move. Pan the view with Space or Alt + drag or the middle mouse button, zoom with Ctrl + mouse wheel.</li>
+    <li><b>Block list:</b> grouped by origin and topic (standard, OSCAT Basic and Building following the OSCAT documentation, your own blocks by file). The search also finds terms in the description.</li>
+    <li><b>Descriptions:</b> hover over a box or a pin to see type and description, as in Codesys. Double-clicking a box (or an entry of the list) opens the description, pin table, source code and the link to the vendor documentation. Double-clicking a CFC block opens its chart; in online mode with the values of exactly this instance, and a further double-click opens the next level.</li>
+    <li><b>Online:</b> shows the values of the deployed node directly in the chart, as in Codesys. BOOL lines are green for TRUE and blue for FALSE; numbers and times are shown at the outputs. Clicking the value of an input or output writes or forces the variable (Enter = write, Ctrl+Enter = force). Forced values are red.</li>
+    <li><b>Full screen:</b> shows declaration, canvas and block list on the whole screen. Esc or <i>Exit full screen</i> returns.</li>
+    <li><b>Check</b> compiles the chart and marks faulty elements in red. <b>ST code</b> shows the generated code.</li>
+    <li><b>EN/ENO:</b> checkbox in the properties area. The box only runs when EN = TRUE (open = TRUE), ENO reports the execution. With EN = FALSE the outputs keep their value.</li>
+    <li><b>Import from Codesys:</b> in Codesys <i>Project &gt; Export PLCopenXML</i>, then <i>Import</i> here and choose the .xml file. Boxes, inputs and outputs, connection marks, negation, EN/ENO, comments and the execution order are imported. Jumps, labels and RETURN are inserted as comments and reported.</li>
+    <li><b>Save/load</b> as <code>.cfc.json</code>. Such files in the folder of an ST library become blocks that can be used in ST and CFC nodes.</li>
+  </ul>
+  <h3>Inputs and outputs</h3>
+  <p>As with the ST node: <code>msg.payload</code> sets the <code>VAR_INPUT</code>, the <code>VAR_OUTPUT</code> are sent as an object or separately per output. Cyclic operation, RETAIN, <code>msg.reset</code> and the status display work the same way.</p>
+  <h3>Note</h3>
+  <p>Node-RED is not real-time capable. Do not use it for safety functions.</p>
+</script>

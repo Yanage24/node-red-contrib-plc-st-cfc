@@ -1,0 +1,12 @@
+<script type="text/html" data-help-name="st-input">
+  <p>Labelled input for an ST block. The value is assigned to the selected <code>VAR_INPUT</code>.</p>
+  <p>Put the node in front of the ST block and choose the input from the list. This lets you connect dashboard elements,
+  Modbus nodes or inject nodes without setting a topic.</p>
+  <h3>Input</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">any</span></dt>
+    <dd>The value for the input. “Value from” can select another property.</dd>
+  </dl>
+  <h3>Output</h3>
+  <p>The same message with <code>msg.stInput</code> = name of the input. <code>msg.topic</code> is not changed.</p>
+</script>

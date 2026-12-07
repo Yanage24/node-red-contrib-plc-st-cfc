@@ -1,0 +1,26 @@
+<script type="text/html" data-help-name="st-library">
+  <p>Loads a library of Codesys blocks so that it can be used in <code>st-function</code> and CFC nodes.</p>
+  <h3>Source</h3>
+  <p>Codesys export (right-click a folder &gt; Export), PLCopenXML (ST and CFC blocks), single <code>.st</code> files, CFC charts (<code>.cfc.json</code>) or a folder.
+  ST blocks, data types and GVLs are imported. Visualisations are skipped.</p>
+  <h3>OSCAT</h3>
+  <p>Includes the free library OSCAT BASIC 3.35 and BUILDING 1.00 (about 600 blocks: controllers, filters, heating curve, dew point, calendar, sun position, blinds, pumps etc.).
+  The package <code>node-red-contrib-oscat</code> must be installed as well. Your own blocks with the same name take precedence.
+  OSCAT: <a href="https://www.oscat.de" target="_blank">www.oscat.de</a></p>
+  <h3>Constants</h3>
+  <p>Constants used in array bounds but defined in a GVL that was not exported. One per line: <code>Name := Value</code>.</p>
+  <h3>Supplements</h3>
+  <p>Additional ST code, e.g. global variables of the project that are not contained in the export:</p>
+  <pre>VAR_GLOBAL
+  Clock : tClock;
+END_VAR</pre>
+  <p>All ST nodes using the same library share its <code>VAR_GLOBAL</code>, just like the programs of a PLC.</p>
+  <h3>RETAIN store</h3>
+  <p>Variables in <code>VAR_GLOBAL RETAIN</code> or <code>PERSISTENT</code> are stored in the Node-RED context every 30 s and on shutdown.
+  To survive a restart, a file-based context store must be configured in <code>settings.js</code> (e.g. <code>file: { module: "localfilesystem" }</code>); its name goes into this field.</p>
+  <h3>global.get("st")</h3>
+  <p>Makes the GVLs visible to function nodes, e.g. <code>global.get("st").Supplements.Room[0].Actual</code>. Note: arrays start at 0 in JavaScript.</p>
+  <p>Errors and notes from loading are written to the Node-RED log.</p>
+  <h3>Language</h3>
+  <p>Editor texts follow the Node-RED editor language (German or English). Log messages follow the runtime language; set the environment variable <code>ST_LANG=de</code> or <code>ST_LANG=en</code> to choose explicitly.</p>
+</script>

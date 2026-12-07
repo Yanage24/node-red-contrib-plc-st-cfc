@@ -1,0 +1,174 @@
+<script type="text/javascript">
+  // Uebersetzung der Editor-Texte (Quelltexte deutsch). Bei englischem oder anderem Editor werden
+  // sichtbare Texte dieser Nodes anhand einer Liste vom Server uebersetzt.
+  (function () {
+    if (window.stI18n) return;
+    var lang = (RED.i18n && RED.i18n.lang && RED.i18n.lang()) || 'en-US';
+    var I = window.stI18n = { lang: lang, on: !/^de/i.test(lang), ready: false, t: function (s) { return s; } };
+    if (!I.on) return;
+    var exact = {}, patterns = [];
+    var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    function trLine(s, depth) {
+      var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2];
+      if (!core || !/[A-Za-zÄÖÜäöü]/.test(core)) return s;
+      if (Object.prototype.hasOwnProperty.call(exact, core)) return m[1] + exact[core] + m[3];
+      if (depth > 3 || core.length > 600) return s;
+      for (var i = 0; i < patterns.length; i++) {
+        var mm = patterns[i].re.exec(core);
+        if (!mm) continue;
+        var k = 0;
+        return m[1] + patterns[i].en.replace(/\{\}/g, function () { return tr(mm[++k], depth + 1); }) + m[3];
+      }
+      return s;
+    }
+    function tr(text, depth) {
+      if (text == null) return text;
+      var s = String(text);
+      if (s.indexOf('\n') >= 0) return s.split('\n').map(function (l) { return trLine(l, depth || 0); }).join('\n');
+      return trLine(s, depth || 0);
+    }
+    // Nur in diesen Bereichen uebersetzen, nie in Code, Variablennamen oder Nutzertexten
+    var SCOPE = '.red-ui-editor, .red-ui-notification, .red-ui-flow-node-status-label, .red-ui-popover, .red-ui-palette-label, .st-cfc';
+    var SKIP = '.monaco-editor, pre, code, textarea, .st-txt, .st-dim, .st-ovt, .st-mono, .st-online-table, .red-ui-help, .red-ui-sidebar-info, .red-ui-flow-node-label';
+    function ok(el) { return el && el.closest && el.closest(SCOPE) && !el.closest(SKIP); }
+    function doText(n) {
+      if (!ok(n.parentElement)) return;
+      var v = n.nodeValue, t = tr(v);
+      if (t !== v) n.nodeValue = t;
+    }
+    function doAttrs(el) {
+      if (!ok(el)) return;
+      ['title', 'placeholder'].forEach(function (a) {
+        var v = el.getAttribute(a);
+        if (v) { var t = tr(v); if (t !== v) el.setAttribute(a, t); }
+      });
+    }
+    function walk(n) {
+      if (n.nodeType === 3) { doText(n); return; }
+      if (n.nodeType !== 1) return;
+      doAttrs(n);
+      var w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      var x;
+      while ((x = w.nextNode())) { if (x.nodeType === 3) doText(x); else doAttrs(x); }
+    }
+    $.getJSON('st-function/i18n', function (d) {
+      (d.pairs || []).forEach(function (p) {
+        if (p[0].indexOf('{}') < 0) { if (!(p[0] in exact)) exact[p[0]] = p[1]; return; }
+        var parts = p[0].split('{}');
+        patterns.push({ re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), en: p[1], lit: parts.join('').length });
+      });
+      patterns.sort(function (a, b) { return b.lit - a.lit; });
+      I.t = tr; I.ready = true;
+      walk(document.body);
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) {
+          if (m.type === 'characterData') doText(m.target);
+          else if (m.type === 'attributes') doAttrs(m.target);
+          else m.addedNodes.forEach(walk);
+        });
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
+      // Beschriftungen der Nodes im Flow neu zeichnen
+      try { RED.nodes.eachNode(function (n) { if (/^st-/.test(n.type)) n.dirty = true; }); RED.view.redraw(true); } catch (e) { /* noch kein Flow */ }
+    });
+  })();
+</script>
+<script type="text/javascript">
+  // Grosser Editor wie beim Function-Node ("Erweitern"). onBig(editor|null) meldet den grossen Editor (fuer den Online-Modus).
+  window.stExpandEditor2 = window.stExpandEditor2 || function (btn, getEditor, onBig) {
+    RED.popover.tooltip($(btn), 'Erweitern');
+    $(btn).on('click', function (e) {
+      e.preventDefault();
+      var ed = getEditor();
+      if (!ed) return;
+      var value = ed.getValue();
+      if (ed.saveView) ed.saveView();
+      var before = window.monaco && monaco.editor.getEditors ? monaco.editor.getEditors() : [];
+      RED.editor.editText({
+        mode: 'st',
+        value: value,
+        width: 'Infinity',
+        focus: true,
+        onclose: function () { if (onBig) onBig(null); },
+        complete: function (v) {
+          if (onBig) onBig(null);
+          ed.setValue(v, -1);
+          setTimeout(function () { if (ed.restoreView) ed.restoreView(); ed.focus(); }, 250);
+        },
+      });
+      if (onBig && window.monaco && monaco.editor.getEditors) {
+        var tries = 0;
+        var find = function () {
+          var neu = monaco.editor.getEditors().filter(function (x) { return before.indexOf(x) < 0 && x.getModel && x.getModel(); });
+          if (neu.length) onBig(neu[neu.length - 1]); else if (++tries < 20) setTimeout(find, 100);
+        };
+        setTimeout(find, 150);
+      }
+    });
+  };
+
+  RED.nodes.registerType('st-library', {
+    category: 'config',
+    defaults: {
+      name: { value: '' },
+      path: { value: '' },
+      defines: { value: '' },
+      supplement: { value: '' },
+      store: { value: '' },
+      expose: { value: true },
+      oscat: { value: false },
+    },
+    label: function () { return this.name || window.stI18n.t('ST-Bibliothek'); },
+    oneditprepare: function () {
+      if (window.stI18n && window.stI18n.on) {
+        $('.st-path-tip').html('Optional. Path on the Node-RED server: Codesys export (<code>.export</code>), PLCopenXML (<code>.xml</code>), ' +
+          'an <code>.st</code> file, a CFC chart (<code>.cfc.json</code>), a PLCopen XML export from Codesys (ST and CFC blocks) or a folder. Separate several paths with <code>;</code>.');
+      }
+      var node = this;
+      this.supEditor = RED.editor.createEditor({ id: 'node-config-input-supplement-editor', mode: 'st', value: this.supplement || '' });
+      window.stExpandEditor2('#st-expand-sup', function () { return node.supEditor; });
+    },
+    oneditsave: function () {
+      $('#node-config-input-supplement').val(this.supEditor.getValue());
+      this.supEditor.destroy(); delete this.supEditor;
+    },
+    oneditcancel: function () { this.supEditor.destroy(); delete this.supEditor; },
+  });
+</script>
+
+<script type="text/html" data-template-name="st-library">
+  <div class="form-row">
+    <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-config-input-name" placeholder="z. B. GLT-Vorlage">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-path"><i class="fa fa-folder-open"></i> Quelle</label>
+    <input type="text" id="node-config-input-path" placeholder="/data/st/Vorlage.export">
+  </div>
+  <div class="form-tips st-path-tip" style="margin-bottom:12px">
+    Optional. Pfad auf dem Node-RED-Server: Codesys-Export (<code>.export</code>), PLCopenXML (<code>.xml</code>),
+    eine <code>.st</code>-Datei, ein CFC-Plan (<code>.cfc.json</code>), ein PLCopen-XML-Export aus Codesys (ST- und CFC-Bausteine) oder ein Ordner. Mehrere Pfade mit <code>;</code> trennen.
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-oscat" style="width:auto"><input type="checkbox" id="node-config-input-oscat" style="width:auto; margin-right:6px">OSCAT BASIC und BUILDING einbinden <span style="opacity:.7">(Paket <code>node-red-contrib-oscat</code>)</span></label>
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-defines"><i class="fa fa-hashtag"></i> Konstanten</label>
+    <textarea id="node-config-input-defines" rows="4" style="width:70%; font-family:monospace" placeholder="Modbus_MaxWrite := 10"></textarea>
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-store"><i class="fa fa-database"></i> RETAIN-Speicher</label>
+    <input type="text" id="node-config-input-store" placeholder="leer = Standard-Kontextspeicher, z. B. file">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-expose" style="width:auto"><input type="checkbox" id="node-config-input-expose" style="width:auto; margin-right:6px">GVL als <code>global.get("st")</code> bereitstellen</label>
+  </div>
+  <div class="form-row node-text-editor-row">
+    <label for="node-config-input-supplement" style="width:100%"><i class="fa fa-code"></i> Ergänzungen (ST: fehlende GVLs und Typen)</label>
+    <div style="position:relative">
+    <div style="position:absolute; right:0; bottom:calc(100% - 20px); z-index:10;"><button type="button" id="st-expand-sup" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button></div>
+    <div style="height:220px; min-height:120px;" class="node-text-editor" id="node-config-input-supplement-editor"></div>
+    </div>
+    <input type="hidden" id="node-config-input-supplement">
+  </div>
+</script>
+

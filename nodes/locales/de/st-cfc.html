@@ -1,0 +1,26 @@
+<script type="text/html" data-help-name="st-cfc">
+  <p>Baustein als CFC-Plan (Continuous Function Chart) wie in Codesys. Läuft wie der ST-Node: Der Plan wird in Structured Text übersetzt und mit derselben Laufzeit ausgeführt.</p>
+  <h3>Bedienung</h3>
+  <ul>
+    <li><b>Deklaration</b> oben wie in Codesys: <code>VAR_INPUT</code> und <code>VAR_OUTPUT</code> sind die Ein- und Ausgänge des Nodes.</li>
+    <li><b>Bausteine</b> aus der Liste rechts auf die Zeichenfläche ziehen oder anklicken: Eingang, Ausgang, Verbindungsmarken, Kommentar, Operatoren (AND, ADD, GT, SEL, LIMIT, ...), Standardbausteine (TON, R_TRIG, CTU, ...) und alle Bausteine der Bibliothek, auch andere CFC-Pläne.</li>
+    <li><b>Verbinden:</b> von einem Pin zum anderen ziehen. Einen belegten Eingang wegziehen löst die Verbindung.</li>
+    <li><b>Negieren:</b> Rechtsklick auf einen verbundenen Eingang.</li>
+    <li><b>Abarbeitungsreihenfolge:</b> feste Nummern wie in Codesys (blaue Zahl an der Box). Unten im Eigenschaftsbereich ändern oder mit den Pfeilen verschieben. <i>Datenfluss</i> und <i>Position</i> setzen alle Nummern neu.</li>
+    <li><b>Rückkopplung:</b> Liest eine Box einen Wert, der erst später im Zyklus berechnet wird, bekommt sie den Wert aus dem vorherigen Zyklus.</li>
+    <li><b>Eigenschaften</b> der ausgewählten Box unten: Typ, Instanz (leer = automatisch), Nummer, Anzahl Eingänge, Werte an offenen Eingängen (z. B. <code>PT = T#30S</code>).</li>
+    <li><b>Tasten:</b> Entf löscht, Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+A, Pfeiltasten verschieben. Ansicht verschieben mit Leertaste oder Alt + Ziehen oder mittlerer Maustaste, Zoom mit Ctrl + Mausrad.</li>
+    <li><b>Bausteinliste:</b> gruppiert nach Herkunft und Thema (Standard, OSCAT Basic und Building nach der OSCAT-Dokumentation, eigene Bausteine nach Datei). Die Suche findet auch Begriffe in der Beschreibung.</li>
+    <li><b>Beschreibungen:</b> Mit der Maus über einer Box oder einem Pin stehen Typ und Beschreibung, wie in Codesys. Doppelklick auf eine Box (oder einen Eintrag der Liste) öffnet Beschreibung, Pin-Tabelle, Quelltext und den Link zur Herstellerdokumentation. Im Online-Modus zeigt der Doppelklick die Werte dieser Instanz.</li>
+    <li><b>Online:</b> zeigt die Werte des deployten Nodes direkt im Plan, wie in Codesys. BOOL-Linien sind grün bei TRUE und blau bei FALSE, Zahlen und Zeiten stehen an den Ausgängen. Ein Klick auf den Wert eines Ein- oder Ausgangs schreibt oder forct die Variable (Enter = schreiben, Ctrl+Enter = forcen). Geforcte Werte sind rot.</li>
+    <li><b>Vollbild:</b> zeigt Deklaration, Zeichenfläche und Bausteinliste über den ganzen Bildschirm. Esc oder <i>Vollbild beenden</i> kehrt zurück.</li>
+    <li><b>Prüfen</b> übersetzt den Plan und markiert fehlerhafte Elemente rot. <b>ST-Code</b> zeigt den erzeugten Code.</li>
+    <li><b>EN/ENO:</b> Häkchen im Eigenschaftsbereich. Die Box läuft nur bei EN = TRUE (offen = TRUE), ENO meldet die Ausführung. Bei EN = FALSE behalten die Ausgänge ihren Wert.</li>
+    <li><b>Import aus Codesys:</b> In Codesys <i>Projekt &gt; PLCopenXML exportieren</i>, dann hier <i>Import</i> und die .xml-Datei wählen. Übernommen werden Boxen, Ein- und Ausgänge, Verbindungsmarken, Negation, EN/ENO, Kommentare und die Abarbeitungsreihenfolge. Sprünge, Marken und RETURN werden als Kommentar eingefügt und gemeldet.</li>
+    <li><b>Speichern/Laden</b> als <code>.cfc.json</code>. Solche Dateien im Ordner einer ST-Bibliothek werden zu Bausteinen, die in ST- und CFC-Nodes verwendet werden können.</li>
+  </ul>
+  <h3>Eingänge und Ausgänge</h3>
+  <p>Wie beim ST-Node: <code>msg.payload</code> setzt die <code>VAR_INPUT</code>, die <code>VAR_OUTPUT</code> kommen als Objekt oder einzeln pro Ausgang. Zyklischer Betrieb, RETAIN, <code>msg.reset</code> und Statusanzeige funktionieren gleich.</p>
+  <h3>Hinweis</h3>
+  <p>Node-RED ist nicht echtzeitfähig. Nicht für Sicherheitsfunktionen verwenden.</p>
+</script>

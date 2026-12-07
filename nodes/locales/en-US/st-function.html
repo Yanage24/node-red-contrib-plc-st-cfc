@@ -1,0 +1,59 @@
+<script type="text/html" data-help-name="st-function">
+  <p>Runs Structured Text (IEC 61131-3, Codesys dialect). As in Codesys, the <b>declaration</b> (<code>VAR_INPUT</code>, <code>VAR_OUTPUT</code>, <code>VAR</code> …) is at the top and the <b>code</b> below. Click the heading to collapse the declaration. Older nodes that had everything in one field are split automatically when opened.</p>
+  <h3>Inputs</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Values for <code>VAR_INPUT</code>, e.g. <code>{"Enable": true, "Temp_Outside": 3.5}</code>. Case-insensitive. Structures as nested objects.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Name of an input: <code>payload</code> is then assigned to exactly this input.</dd>
+    <dt class="optional">reset <span class="property-type">boolean</span></dt>
+    <dd><code>true</code> resets all variables to their initial values.</dd>
+  </dl>
+  <h3>Outputs</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>All <code>VAR_OUTPUT</code> as an object.</dd>
+  </dl>
+  <h3>Receiving whole messages</h3>
+  <p>If the program declares <code>MSG_TOPIC : STRING</code>, it contains <code>msg.topic</code> on every message.
+  If there is a <code>MSG_PAYLOAD</code>, the whole <code>msg.payload</code> is assigned to it on every message. For a structure, JSON fields are matched by name; missing fields get their initial value.
+  This way a block can, for example, evaluate all messages from <code>shelly/+/+/status/+</code>.</p>
+  <h3>Sending messages</h3>
+  <p>A <code>VAR_OUTPUT</code> of a structure type with the fields <code>Topic</code> and <code>Payload</code> is sent as a message of its own (with “one output per VAR_OUTPUT”): <code>msg.topic</code> = Topic, <code>msg.payload</code> = Payload.
+  If <code>Topic</code> is empty, nothing is sent. An <code>ARRAY OF</code> such structures sends several messages; with “only on change” only the changed elements.</p>
+  <h3>System time</h3>
+  <p><code>NOW()</code> returns the local time as <code>DT</code>, <code>WEEKDAY(dt)</code> the day of the week (1 = Monday … 7 = Sunday). <code>DT_TO_TOD(NOW())</code> gives the time of day.</p>
+  <h3>RETAIN</h3>
+  <p>Variables in <code>VAR RETAIN</code>, <code>VAR_OUTPUT RETAIN</code> or <code>PERSISTENT</code> are stored in the node context and restored after a restart (see library for the store). <code>msg.reset = true</code> keeps them, <code>msg.reset = "cold"</code> (or <code>"kalt"</code>) resets them as well.</p>
+  <h3>Separate outputs</h3>
+  <p>With “one output per VAR_OUTPUT” the node gets one port per output on the right, in the order of the declaration.
+  Each port delivers <code>msg.payload</code> = value and <code>msg.topic</code> = name. Hover over a port to see the name.</p>
+  <h3>Labelled inputs</h3>
+  <p>With the <b>ST input</b> node in front of the ST block you choose the input from a list. Several ST inputs can be connected to the same ST block.</p>
+  <h3>Execution</h3>
+  <p><b>on every message</b>: one run per incoming message.<br>
+  <b>cyclic</b>: runs at a fixed interval like a PLC task; messages only set the inputs. Timers and edges behave as on the controller.</p>
+  <h3>Library</h3>
+  <p>With an <code>st-library</code>, all blocks, types and GVLs from a Codesys export are available. Without a library there are the standard blocks
+  <code>TON, TOF, TP, R_TRIG, F_TRIG, SR, RS, CTU, CTD, CTUD</code> and the IEC functions.</p>
+  <h3>Status display</h3>
+  <p>If the program has a <code>STRING</code> output <code>Status</code> (or <code>Zustand</code>), its text is shown in full below the node.
+  If the text starts with <code>ERROR</code>/<code>FEHLER</code> or <code>ALARM</code>, the dot turns red; with <code>WARNING</code>/<code>WARNUNG</code> or <code>BEOBACHTUNG</code> yellow.</p>
+  <h3>Online mode</h3>
+  <p>The <b>Online</b> button connects the editor with the deployed block, like logging in with Codesys.
+  The current values are then shown directly in the code next to the variables (blue = TRUE, red = forced) and in the table below,
+  also for instances such as <code>TON</code> and the GVL variables used by the code.</p>
+  <ul>
+    <li><b>Write:</b> click a value, enter it, <i>Write</i> (or Enter). The value applies from the next cycle on; the logic may change it again afterwards.</li>
+    <li><b>Force:</b> <i>Force</i> (or Ctrl+Enter). The value is set before and after every cycle until it is released. Forced GVL values apply to all blocks of the library. The node then shows <code>F</code>.</li>
+    <li>All forces are released after a deploy.</li>
+  </ul>
+  <h3>Simulation</h3>
+  <p>In online mode you can switch on the <b>simulation</b> of the whole library. Commands to devices
+  (outputs with <code>Topic</code>/<code>Payload</code>) are then not sent but shown in the editor. With <b>time lapse</b>, PLC time,
+  <code>NOW()</code>, timers and cyclic blocks run faster, e.g. x60: a <code>T#15M</code> delay takes 15 s.
+  The simulation lasts until it is switched off or until the next deploy. After a time lapse <code>NOW()</code> jumps back to the real time.</p>
+  <p>The <b>Check</b> button compiles the code and shows errors with line numbers. A new library must have been deployed once for this.</p>
+  <h3>Note</h3>
+  <p>Node-RED is not real-time capable. Do not use it for safety functions.</p>
+</script>

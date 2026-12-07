@@ -1,0 +1,135 @@
+{
+  "format": "st-cfc/1",
+  "pou": {
+    "name": "FB_Pumpe_CFC",
+    "kind": "FUNCTION_BLOCK"
+  },
+  "decl": "VAR_INPUT\n  Freigabe : BOOL;\n  Temp_Aussen : REAL;\nEND_VAR\nVAR_OUTPUT\n  Pumpe_Ein : BOOL;\nEND_VAR\nVAR\n  tVerzoeg : TON;\nEND_VAR",
+  "elements": [
+    {
+      "id": "e1",
+      "type": "input",
+      "expr": "Temp_Aussen",
+      "x": 40,
+      "y": 80
+    },
+    {
+      "id": "e2",
+      "type": "input",
+      "expr": "5.0",
+      "x": 40,
+      "y": 120
+    },
+    {
+      "id": "e3",
+      "type": "box",
+      "call": "LT",
+      "x": 200,
+      "y": 80,
+      "order": 1
+    },
+    {
+      "id": "e4",
+      "type": "input",
+      "expr": "Freigabe",
+      "x": 200,
+      "y": 30
+    },
+    {
+      "id": "e5",
+      "type": "box",
+      "call": "AND",
+      "x": 340,
+      "y": 50,
+      "order": 2
+    },
+    {
+      "id": "e6",
+      "type": "box",
+      "call": "TON",
+      "instance": "tVerzoeg",
+      "x": 480,
+      "y": 50,
+      "order": 3,
+      "params": {
+        "PT": "T#30S"
+      }
+    },
+    {
+      "id": "e7",
+      "type": "output",
+      "expr": "Pumpe_Ein",
+      "x": 640,
+      "y": 50
+    },
+    {
+      "id": "c1",
+      "type": "comment",
+      "text": "Pumpe ein, wenn freigegeben und Aussentemperatur 30 s unter 5 Grad",
+      "x": 40,
+      "y": 0
+    }
+  ],
+  "links": [
+    {
+      "from": [
+        "e1",
+        "OUT"
+      ],
+      "to": [
+        "e3",
+        "IN1"
+      ]
+    },
+    {
+      "from": [
+        "e2",
+        "OUT"
+      ],
+      "to": [
+        "e3",
+        "IN2"
+      ]
+    },
+    {
+      "from": [
+        "e4",
+        "OUT"
+      ],
+      "to": [
+        "e5",
+        "IN1"
+      ]
+    },
+    {
+      "from": [
+        "e3",
+        "OUT"
+      ],
+      "to": [
+        "e5",
+        "IN2"
+      ]
+    },
+    {
+      "from": [
+        "e5",
+        "OUT"
+      ],
+      "to": [
+        "e6",
+        "IN"
+      ]
+    },
+    {
+      "from": [
+        "e6",
+        "Q"
+      ],
+      "to": [
+        "e7",
+        "IN"
+      ]
+    }
+  ]
+}

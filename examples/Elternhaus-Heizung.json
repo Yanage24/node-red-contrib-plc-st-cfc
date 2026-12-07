@@ -1,0 +1,305 @@
+[
+  {
+    "id": "tab_elternhaus_st",
+    "type": "tab",
+    "label": "Elternhaus ST",
+    "info": "Heizung Elternhaus komplett in Structured Text.\nPAE: Shelly-Status in die GVL, PAA: Sollwert an BLU TRV, Sperrlogik: Heizkreis-Relais."
+  },
+  {
+    "id": "eh_lib",
+    "type": "st-library",
+    "name": "Elternhaus",
+    "path": "",
+    "defines": "",
+    "supplement": "(* ============================================================\n   Elternhaus: Datentypen und GVL\n   Reihenfolge beachten: zuerst alle TYPE, danach die VAR_GLOBAL\n   ============================================================ *)\n\nTYPE tGeraet :                  (* Zeile der Geraetetabelle, -1 = kein Geraet *)\nSTRUCT\n\tName : STRING(20);          (* Raumschluessel, wie im Dashboard-Topic *)\n\tGw   : STRING(40);          (* Topic-Prefix des Gateways *)\n\tTrv  : INT;                 (* blutrv:<id> *)\n\tTemp : INT;                 (* bthomesensor:<id> Temperatur *)\n\tHum  : INT;                 (* bthomesensor:<id> Feuchte *)\n\tBat  : INT;                 (* bthomesensor:<id> Batterie Fuehler *)\n\tDev  : INT;                 (* bthomedevice:<id> des H&T *)\nEND_STRUCT\nEND_TYPE\n\nTYPE tRaum :\nSTRUCT\n\tIst         : REAL;         (* Raumtemperatur vom H&T *)\n\tFeuchte     : REAL;\n\tSoll        : REAL;         (* Rueckmeldung Sollwert vom TRV *)\n\tSollVorgabe : REAL;         (* zuletzt gesendeter Sollwert *)\n\tVentilPos   : REAL;\n\tTrvIst      : REAL;         (* Kopftemperatur TRV *)\n\tTrvBat      : REAL;\n\tSensorBat   : REAL;\n\tIstZeit     : DT;           (* letzte Meldung Raumtemperatur *)\n\tTrvZeit     : DT;           (* letzte Meldung TRV *)\nEND_STRUCT\nEND_TYPE\n\nTYPE tShellyStatus :            (* alle Felder der Shelly-Statusmeldungen, die wir brauchen *)\nSTRUCT\n\ttarget_C  : REAL;\n\tcurrent_C : REAL;\n\tpos       : REAL;\n\tbattery   : REAL;\n\trssi      : REAL;\n\tvalue     : REAL;\nEND_STRUCT\nEND_TYPE\n\nTYPE tHeizung :\nSTRUCT\n\tFreigabe      : BOOL := TRUE;\n\tGrund         : STRING;\n\tVentilMax     : REAL;\n\tFuehrungsraum : STRING(20);\n\tRaumMin       : REAL;\nEND_STRUCT\nEND_TYPE\n\n(* MQTT-Nachrichten: Struktur mit Topic und Payload wird als eigene Nachricht gesendet *)\nTYPE tTrvSetTarget : STRUCT id : INT; target_C : REAL; END_STRUCT END_TYPE\nTYPE tBluTrvCall   : STRUCT id : INT; method : STRING(20); params : tTrvSetTarget; END_STRUCT END_TYPE\nTYPE tRpc          : STRUCT id : INT; src : STRING(20); method : STRING(20); params : tBluTrvCall; END_STRUCT END_TYPE\nTYPE tMsgRpc       : STRUCT Topic : STRING(80); Payload : tRpc; END_STRUCT END_TYPE\nTYPE tMsgText      : STRUCT Topic : STRING(80); Payload : STRING(20); END_STRUCT END_TYPE\n\nVAR_GLOBAL CONSTANT\n\tANZ_RAEUME : INT := 10;\nEND_VAR\n\nVAR_GLOBAL\n\t(* Geraetetabelle aus dem bisherigen Flow uebernommen, -1 = Komponente fehlt.\n\t   Gw = Topic-Prefix des Gateways, IDs = Komponenten-ID im Topic (blutrv:200 usw.) *)\n\tGeraete : ARRAY[1..ANZ_RAEUME] OF tGeraet := [\n\t\t(Name := 'esszimmer',    Gw := 'shelly/eg/gw-esszimmer',     Trv := 200, Temp := 219, Hum := 218, Bat := 216, Dev := 204),\n\t\t(Name := 'wohnzimmer',   Gw := 'shelly/eg/gw-esszimmer',     Trv := 201, Temp := 219, Hum := 218, Bat := 216, Dev := 204),\n\t\t(Name := 'entree',       Gw := 'shelly/eg/gw-esszimmer',     Trv := 202, Temp := 228, Hum := 227, Bat := 226, Dev := 206),\n\t\t(Name := 'kueche',       Gw := 'shelly/eg/gw-esszimmer',     Trv := 203, Temp := 224, Hum := 223, Bat := 221, Dev := 205),\n\t\t(Name := 'jannis',       Gw := 'shelly/1og/gw-jannis',       Trv := 200, Temp := 219, Hum := 218, Bat := 216, Dev := 204),\n\t\t(Name := 'korridor',     Gw := 'shelly/1og/gw-jannis',       Trv := 203, Temp := 231, Hum := 230, Bat := 229, Dev := 207),\n\t\t(Name := 'levin',        Gw := 'shelly/1og/gw-bad',          Trv := 200, Temp := 207, Hum := 206, Bat := 204, Dev := 201),\n\t\t(Name := 'bad',          Gw := 'shelly/1og/gw-bad',          Trv := 201, Temp := 215, Hum := 214, Bat := 213, Dev := 203),\n\t\t(Name := 'schlafzimmer', Gw := 'shelly/2og/gw-schlafzimmer', Trv := 200, Temp := 211, Hum := 210, Bat := 208, Dev := 202),\n\t\t(Name := 'badezimmer',   Gw := 'shelly/2og/gw-schlafzimmer', Trv := 201, Temp := 215, Hum := 214, Bat := 212, Dev := 203)\n\t];\n\tRaum    : ARRAY[1..ANZ_RAEUME] OF tRaum;\n\tHeizung : tHeizung;\nEND_VAR\n",
+    "store": "",
+    "expose": true
+  },
+  {
+    "id": "eh_broker",
+    "type": "mqtt-broker",
+    "name": "Mosquitto",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  },
+  {
+    "id": "eh_c1",
+    "type": "comment",
+    "z": "tab_elternhaus_st",
+    "name": "PAE: alle Shelly-Statusmeldungen in die GVL",
+    "info": "",
+    "x": 220,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "eh_mqin",
+    "type": "mqtt in",
+    "z": "tab_elternhaus_st",
+    "name": "Shelly Status",
+    "topic": "shelly/+/+/status/+",
+    "qos": "0",
+    "datatype": "auto-detect",
+    "broker": "eh_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 130,
+    "y": 80,
+    "wires": [
+      [
+        "eh_pae"
+      ]
+    ]
+  },
+  {
+    "id": "eh_pae",
+    "type": "st-function",
+    "z": "tab_elternhaus_st",
+    "name": "PAE Shelly",
+    "library": "eh_lib",
+    "code": "(* PAE: alle Shelly-Statusmeldungen (shelly/+/+/status/+) in die GVL schreiben *)\nVAR_INPUT\n\tMSG_TOPIC   : STRING(120);\n\tMSG_PAYLOAD : tShellyStatus;\nEND_VAR\nVAR_OUTPUT\n\tUnbekannt : STRING(120);    (* Topic ohne Zuordnung, zur Kontrolle *)\nEND_VAR\nVAR\n\ti, p, id : INT;\n\tgw       : STRING(60);\n\tkomp     : STRING(40);\n\ttyp      : STRING(20);\n\ttreffer  : BOOL;\nEND_VAR\n\n(* Topic: shelly/<etage>/<gateway>/status/<typ>:<id> *)\np := FIND(MSG_TOPIC, '/status/');\nIF p = 0 THEN RETURN; END_IF;\ngw   := LEFT(MSG_TOPIC, p - 1);\nkomp := MID(MSG_TOPIC, LEN(MSG_TOPIC) - p - 7, p + 8);\np    := FIND(komp, ':');\nIF p = 0 THEN RETURN; END_IF;\ntyp  := LEFT(komp, p - 1);\nid   := STRING_TO_INT(MID(komp, LEN(komp) - p, p + 1));\n\n(* Ein Fuehler darf mehrere Raeume versorgen, deshalb alle Zeilen pruefen *)\ntreffer := FALSE;\nFOR i := 1 TO ANZ_RAEUME DO\n\tIF Geraete[i].Gw = gw THEN\n\t\tIF typ = 'blutrv' AND id = Geraete[i].Trv THEN\n\t\t\tRaum[i].Soll      := MSG_PAYLOAD.target_C;\n\t\t\tRaum[i].TrvIst    := MSG_PAYLOAD.current_C;\n\t\t\tRaum[i].VentilPos := MSG_PAYLOAD.pos;\n\t\t\tRaum[i].TrvBat    := MSG_PAYLOAD.battery;\n\t\t\tRaum[i].TrvZeit   := NOW();\n\t\t\tIF Geraete[i].Temp < 0 THEN        (* ohne Raumfuehler: Kopftemperatur *)\n\t\t\t\tRaum[i].Ist := MSG_PAYLOAD.current_C;\n\t\t\t\tRaum[i].IstZeit := NOW();\n\t\t\tEND_IF;\n\t\t\ttreffer := TRUE;\n\t\tELSIF typ = 'bthomesensor' AND id = Geraete[i].Temp THEN\n\t\t\tRaum[i].Ist := MSG_PAYLOAD.value;\n\t\t\tRaum[i].IstZeit := NOW();\n\t\t\ttreffer := TRUE;\n\t\tELSIF typ = 'bthomesensor' AND id = Geraete[i].Hum THEN\n\t\t\tRaum[i].Feuchte := MSG_PAYLOAD.value;\n\t\t\ttreffer := TRUE;\n\t\tELSIF typ = 'bthomesensor' AND id = Geraete[i].Bat THEN\n\t\t\tRaum[i].SensorBat := MSG_PAYLOAD.value;\n\t\t\ttreffer := TRUE;\n\t\tELSIF typ = 'bthomedevice' AND id = Geraete[i].Dev THEN\n\t\t\tRaum[i].SensorBat := MSG_PAYLOAD.battery;\n\t\t\ttreffer := TRUE;\n\t\tEND_IF;\n\tEND_IF;\nEND_FOR;\n\nIF NOT treffer THEN Unbekannt := MSG_TOPIC; END_IF;\n",
+    "mode": "msg",
+    "cycle": 1000,
+    "emit": "change",
+    "outmode": "split",
+    "outputs": 1,
+    "x": 340,
+    "y": 80,
+    "wires": [
+      [
+        "eh_dbg_unb"
+      ]
+    ]
+  },
+  {
+    "id": "eh_dbg_unb",
+    "type": "debug",
+    "z": "tab_elternhaus_st",
+    "name": "Unbekannte Topics",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 560,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "eh_c2",
+    "type": "comment",
+    "z": "tab_elternhaus_st",
+    "name": "PAA: Sollwert an BLU TRV (topic = Raum, payload = °C), hier Dashboard-Slider anschliessen",
+    "info": "",
+    "x": 330,
+    "y": 140,
+    "wires": []
+  },
+  {
+    "id": "eh_inj1",
+    "type": "inject",
+    "z": "tab_elternhaus_st",
+    "name": "Kueche 21.5",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "topic": "kueche",
+    "payload": "21.5",
+    "payloadType": "num",
+    "x": 130,
+    "y": 180,
+    "wires": [
+      [
+        "eh_paa"
+      ]
+    ]
+  },
+  {
+    "id": "eh_inj2",
+    "type": "inject",
+    "z": "tab_elternhaus_st",
+    "name": "Bad 23",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "topic": "bad",
+    "payload": "23",
+    "payloadType": "num",
+    "x": 130,
+    "y": 220,
+    "wires": [
+      [
+        "eh_paa"
+      ]
+    ]
+  },
+  {
+    "id": "eh_paa",
+    "type": "st-function",
+    "z": "tab_elternhaus_st",
+    "name": "PAA Sollwert",
+    "library": "eh_lib",
+    "code": "(* PAA: Sollwert aus dem Dashboard an das BLU TRV (BluTRV.Call / TRV.SetTarget)\n   Eingang: msg.topic = Raumschluessel, msg.payload = Solltemperatur *)\nVAR_INPUT\n\tMSG_TOPIC   : STRING(20);\n\tMSG_PAYLOAD : REAL;\nEND_VAR\nVAR_OUTPUT\n\tBefehl : tMsgRpc;           (* Topic leer = nichts senden *)\nEND_VAR\nVAR\n\ti    : INT;\n\tsoll : REAL;\nEND_VAR\n\nBefehl.Topic := '';\nsoll := LIMIT(4.0, MSG_PAYLOAD, 30.0);               (* Bereich BLU TRV *)\nsoll := INT_TO_REAL(REAL_TO_INT(soll * 10.0)) / 10.0; (* Aufloesung 0.1 *)\n\nFOR i := 1 TO ANZ_RAEUME DO\n\tIF Geraete[i].Name = MSG_TOPIC AND Geraete[i].Trv >= 0 THEN\n\t\tIF soll <> Raum[i].Soll THEN                  (* Anti-Ping-Pong *)\n\t\t\tRaum[i].SollVorgabe := soll;\n\t\t\tBefehl.Topic := CONCAT(Geraete[i].Gw, '/rpc');\n\t\t\tBefehl.Payload.id := 1;\n\t\t\tBefehl.Payload.src := 'nodered';\n\t\t\tBefehl.Payload.method := 'BluTRV.Call';\n\t\t\tBefehl.Payload.params.id := Geraete[i].Trv;\n\t\t\tBefehl.Payload.params.method := 'TRV.SetTarget';\n\t\t\tBefehl.Payload.params.params.id := 0;\n\t\t\tBefehl.Payload.params.params.target_C := soll;\n\t\tEND_IF;\n\t\tEXIT;\n\tEND_IF;\nEND_FOR;\n",
+    "mode": "msg",
+    "cycle": 1000,
+    "emit": "always",
+    "outmode": "split",
+    "outputs": 1,
+    "x": 340,
+    "y": 200,
+    "wires": [
+      [
+        "eh_mqout",
+        "eh_dbg_rpc"
+      ]
+    ]
+  },
+  {
+    "id": "eh_mqout",
+    "type": "mqtt out",
+    "z": "tab_elternhaus_st",
+    "name": "Shelly Befehle",
+    "topic": "",
+    "qos": "",
+    "retain": "false",
+    "broker": "eh_broker",
+    "x": 580,
+    "y": 260,
+    "wires": []
+  },
+  {
+    "id": "eh_dbg_rpc",
+    "type": "debug",
+    "z": "tab_elternhaus_st",
+    "name": "RPC",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "x": 550,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "eh_c3",
+    "type": "comment",
+    "z": "tab_elternhaus_st",
+    "name": "Sperrlogik: zyklisch jede Minute, Relais im Keller",
+    "info": "",
+    "x": 230,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "eh_spl",
+    "type": "st-function",
+    "z": "tab_elternhaus_st",
+    "name": "Sperrlogik",
+    "library": "eh_lib",
+    "code": "(* Heizkreis-Sperrlogik: sperrt den Heizkreis, wenn alle Ventile 15 min zu sind\n   Sicherheit hat Vorrang: ohne aktuelle Ventildaten oder bei Raum < 16 °C immer Freigabe *)\nVAR_OUTPUT\n\tRelais : tMsgText;          (* Befehl an den Shelly im Keller *)\n\tGrund  : STRING;\nEND_VAR\nVAR\n\ttSperrVerz, tMinSperr : TON;\n\tGesperrt       : BOOL;      (* Start: freigegeben = sicherer Zustand *)\n\ti              : INT;\n\tjetzt          : DT;\n\tventilMax      : REAL;\n\traumMin        : REAL;\n\tventilGueltig  : BOOL;\n\traumMinGueltig : BOOL;\nEND_VAR\n\n(* Fuehrungsraum und tiefste Raumtemperatur, nur aus aktuellen Meldungen *)\njetzt := NOW();\nventilGueltig := FALSE; raumMinGueltig := FALSE;\nventilMax := 0.0; raumMin := 99.0;\nFOR i := 1 TO ANZ_RAEUME DO\n\tIF Raum[i].TrvZeit + T#30M > jetzt THEN\n\t\tventilGueltig := TRUE;\n\t\tIF Raum[i].VentilPos > ventilMax THEN\n\t\t\tventilMax := Raum[i].VentilPos;\n\t\t\tHeizung.Fuehrungsraum := Geraete[i].Name;\n\t\tEND_IF;\n\tEND_IF;\n\tIF Raum[i].IstZeit + T#10M > jetzt AND Raum[i].Ist < raumMin THEN\n\t\traumMin := Raum[i].Ist;\n\t\traumMinGueltig := TRUE;\n\tEND_IF;\nEND_FOR;\n\ntSperrVerz(IN := ventilGueltig AND ventilMax < 5.0 AND NOT Gesperrt, PT := T#15M);\ntMinSperr(IN := Gesperrt, PT := T#20M);\n\nIF NOT ventilGueltig THEN\n\tGesperrt := FALSE;  Grund := 'Freigabe: keine aktuellen Ventildaten';\nELSIF raumMinGueltig AND raumMin < 16.0 THEN\n\tGesperrt := FALSE;  Grund := 'Freigabe: Frostschutz Raum';\nELSIF tSperrVerz.Q THEN\n\tGesperrt := TRUE;   Grund := 'Gesperrt: alle Ventile zu';\nELSIF Gesperrt AND ventilMax >= 15.0 AND tMinSperr.Q THEN\n\tGesperrt := FALSE;  Grund := 'Freigabe: Ventil offen';\nELSIF NOT Gesperrt THEN\n\tGrund := 'Freigabe: Ventile offen';\nEND_IF;\n\nHeizung.Freigabe  := NOT Gesperrt;\nHeizung.Grund     := Grund;\nHeizung.VentilMax := ventilMax;\nHeizung.RaumMin   := raumMin;\n\n(* Shelly ein = Kontakt zu = Heizkreis freigegeben *)\nRelais.Topic   := 'shelly/keller/hk-sperre/command/switch:0';\nRelais.Payload := SEL(Gesperrt, 'on', 'off');\n",
+    "mode": "cycle",
+    "cycle": 60000,
+    "emit": "always",
+    "outmode": "split",
+    "outputs": 2,
+    "x": 340,
+    "y": 340,
+    "wires": [
+      [
+        "eh_mqout"
+      ],
+      [
+        "eh_dbg_grund"
+      ]
+    ]
+  },
+  {
+    "id": "eh_dbg_grund",
+    "type": "debug",
+    "z": "tab_elternhaus_st",
+    "name": "Grund",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload",
+    "statusType": "auto",
+    "x": 550,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "eh_c4",
+    "type": "comment",
+    "z": "tab_elternhaus_st",
+    "name": "Status: GVL alle 5 s anzeigen (nur bei Aenderung)",
+    "info": "",
+    "x": 230,
+    "y": 420,
+    "wires": []
+  },
+  {
+    "id": "eh_status",
+    "type": "st-function",
+    "z": "tab_elternhaus_st",
+    "name": "Status",
+    "library": "eh_lib",
+    "code": "(* Zeigt die GVL zur Kontrolle an (Debug oder Dashboard) *)\nVAR_OUTPUT\n\tRaeume  : ARRAY[1..ANZ_RAEUME] OF tRaum;\n\tAnlage  : tHeizung;\nEND_VAR\nRaeume := Raum;\nAnlage := Heizung;\n",
+    "mode": "cycle",
+    "cycle": 5000,
+    "emit": "change",
+    "outmode": "object",
+    "outputs": 1,
+    "x": 330,
+    "y": 460,
+    "wires": [
+      [
+        "eh_dbg_status"
+      ]
+    ]
+  },
+  {
+    "id": "eh_dbg_status",
+    "type": "debug",
+    "z": "tab_elternhaus_st",
+    "name": "GVL",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 530,
+    "y": 460,
+    "wires": []
+  }
+]

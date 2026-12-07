@@ -1,0 +1,12 @@
+<script type="text/html" data-help-name="st-input">
+  <p>Beschrifteter Eingang für einen ST-Baustein. Der Wert wird dem gewählten <code>VAR_INPUT</code> zugewiesen.</p>
+  <p>Den Node vor den ST-Baustein hängen und dann den Eingang aus der Liste wählen. So lassen sich Dashboard-Elemente,
+  Modbus-Nodes oder Inject-Nodes ohne Topic-Einstellungen anschliessen.</p>
+  <h3>Eingang</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">beliebig</span></dt>
+    <dd>Der Wert für den Eingang. Mit „Wert aus“ kann auch eine andere Eigenschaft gewählt werden.</dd>
+  </dl>
+  <h3>Ausgang</h3>
+  <p>Dieselbe Nachricht mit <code>msg.stInput</code> = Name des Eingangs. <code>msg.topic</code> bleibt unverändert.</p>
+</script>

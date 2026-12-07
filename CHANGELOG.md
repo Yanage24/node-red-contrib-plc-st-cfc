@@ -1,0 +1,30 @@
+# Changelog
+
+## 0.13.0
+- English and German: editor texts, help, log messages and OSCAT descriptions follow the Node-RED language. `ST_LANG` fixes the runtime language.
+- `msg.reset = "cold"` as an alias for `"kalt"`, status colours also for ERROR/WARNING.
+- README in English, German version in README.de.md.
+
+## 0.12.0
+- Double-click on a CFC block opens its chart read-only, online with the values of that instance, level by level.
+- OSCAT documentation images bundled for offline use.
+
+## 0.11.0
+- Block list as a tree grouped like the OSCAT documentation, search in descriptions.
+- Descriptions for standard blocks, operators and OSCAT, pin help on hover, info dialog on double-click.
+
+## 0.10.0
+- Online values on CFC lines, write and force in the chart.
+- Separate declaration field in the ST node. Full screen CFC editor.
+
+## 0.9.0
+- EN/ENO on every box. Import of CFC from CODESYS PLCopen XML.
+
+## 0.8.0
+- Graphical CFC editor (node CFC).
+
+## 0.7.0
+- CFC generator: `.cfc.json` charts compiled to ST. License MIT.
+
+## 0.6.x and earlier
+- Online mode and simulation, CODESYS V2.3 and OSCAT, pointers, RETAIN, message outputs, system time. Package previously named `node-red-contrib-structured-text`.

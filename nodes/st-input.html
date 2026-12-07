@@ -1,0 +1,97 @@
+<script type="text/javascript">
+(function () {
+  // Liest VAR_INPUT / VAR_OUTPUT direkt aus dem Code (fuer Ports und Auswahllisten im Editor)
+  window.stParseDecl = window.stParseDecl || function (code) {
+    var src = String(code || '');
+    var out = '', i = 0, depth = 0;
+    while (i < src.length) {
+      if (src[i] === '(' && src[i + 1] === '*') { depth++; i += 2; continue; }
+      if (depth && src[i] === '*' && src[i + 1] === ')') { depth--; i += 2; continue; }
+      if (!depth && src[i] === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+      if (!depth && src[i] === '{') { while (i < src.length && src[i] !== '}') i++; i++; continue; }
+      if (!depth) out += src[i];
+      i++;
+    }
+    var res = { inputs: [], outputs: [] };
+    var re = /\bVAR_(INPUT|OUTPUT)\b([\s\S]*?)\bEND_VAR\b/gi, m;
+    while ((m = re.exec(out))) {
+      var list = m[1].toUpperCase() === 'INPUT' ? res.inputs : res.outputs;
+      m[2].replace(/^\s*(CONSTANT|RETAIN|PERSISTENT)\b/gi, '').split(';').forEach(function (d) {
+        var k = d.search(/:(?!=)/);
+        if (k < 0) return;
+        var type = d.slice(k + 1).split(':=')[0].trim();
+        d.slice(0, k).split(',').forEach(function (n) { n = n.trim(); if (/^[A-Za-z_]\w*$/.test(n)) list.push({ name: n, type: type }); });
+      });
+    }
+    return res;
+  };
+
+  RED.nodes.registerType('st-input', {
+    category: 'function',
+    color: '#E2D96E',
+    defaults: {
+      name: { value: '' },
+      input: { value: '', required: true },
+      property: { value: 'payload' },
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: 'arrow-in.svg',
+    paletteLabel: function () { return /^de/i.test(RED.i18n.lang()) ? 'ST-Eingang' : 'ST input'; },
+    label: function () { return this.name || (this.input ? '→ ' + this.input : (window.stI18n ? window.stI18n.t('ST-Eingang') : 'ST-Eingang')); },
+    outputLabels: function () { return this.input ? (window.stI18n ? window.stI18n.t('an Eingang ' + this.input) : 'an Eingang ' + this.input) : ''; },
+    oneditprepare: function () {
+      var node = this;
+      $('#node-input-property').typedInput({ types: ['msg'], default: 'msg' });
+      var sel = $('#st-input-select');
+      var txt = $('#node-input-input');
+      // verbundene ST-Bausteine zuerst, sonst alle im Arbeitsbereich
+      var targets = [];
+      RED.nodes.filterLinks({ source: node }).forEach(function (l) { if (l.target && l.target.type === 'st-function') targets.push(l.target); });
+      var connected = targets.length > 0;
+      if (!connected) RED.nodes.eachNode(function (n) { if (n.type === 'st-function') targets.push(n); });
+      var found = false;
+      targets.forEach(function (t) {
+        var list = (t.inList && t.inList.length) ? t.inList : window.stParseDecl(window.stJoinDecl ? window.stJoinDecl(t.decl, t.code) : t.code).inputs;
+        if (!list.length) return;
+        var g = $('<optgroup>').attr('label', t.name || 'ST');
+        list.forEach(function (v) {
+          $('<option>').val(v.name).text(v.name + ' : ' + v.type).appendTo(g);
+          if (v.name.toUpperCase() === String(node.input || '').toUpperCase()) found = true;
+        });
+        g.appendTo(sel);
+      });
+      $('<option>').val('__custom').text('anderer Name …').appendTo(sel);
+      $('#st-input-hint').text(connected ? '' : 'Tipp: Zuerst mit einem ST-Baustein verbinden, dann werden nur dessen Eingänge angezeigt.');
+      if (found) { sel.val(node.input); txt.closest('.form-row').hide(); }
+      else if (node.input) { sel.val('__custom'); }
+      else { sel.prop('selectedIndex', 0); if (sel.val() !== '__custom') { txt.val(sel.val()); txt.closest('.form-row').hide(); } }
+      sel.on('change', function () {
+        if (sel.val() === '__custom') { txt.closest('.form-row').show(); txt.val('').focus(); }
+        else { txt.val(sel.val()); txt.closest('.form-row').hide(); }
+      });
+    },
+  });
+})();
+</script>
+
+<script type="text/html" data-template-name="st-input">
+  <div class="form-row">
+    <label for="st-input-select"><i class="fa fa-sign-in"></i> Eingang</label>
+    <select id="st-input-select" style="width:70%"></select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-input"><i class="fa fa-pencil"></i> Name</label>
+    <input type="text" id="node-input-input" placeholder="Name des VAR_INPUT">
+  </div>
+  <div class="form-row">
+    <label for="node-input-property"><i class="fa fa-ellipsis-h"></i> Wert aus</label>
+    <input type="text" id="node-input-property" style="width:70%">
+  </div>
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Beschriftung</label>
+    <input type="text" id="node-input-name" placeholder="optional">
+  </div>
+  <div class="form-tips" id="st-input-hint"></div>
+</script>
+

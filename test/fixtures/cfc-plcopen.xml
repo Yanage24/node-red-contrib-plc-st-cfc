@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="" productName="CODESYS" productVersion="CODESYS V3.5 SP18" creationDateTime="2026-12-06T12:00:00" />
+  <types>
+    <dataTypes />
+    <pous>
+      <pou name="FB_Lueftung" pouType="functionBlock">
+        <interface>
+          <inputVars>
+            <variable name="Freigabe"><type><BOOL /></type></variable>
+            <variable name="Stoerung"><type><BOOL /></type></variable>
+            <variable name="Temp"><type><REAL /></type></variable>
+          </inputVars>
+          <outputVars>
+            <variable name="Ventilator"><type><BOOL /></type></variable>
+            <variable name="Summe"><type><REAL /></type></variable>
+            <variable name="Laeuft"><type><BOOL /></type></variable>
+          </outputVars>
+          <localVars>
+            <variable name="tNachlauf"><type><derived name="TOF" /></type></variable>
+          </localVars>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/pouinheritance" handleUnknown="implementation" />
+          </addData>
+        </interface>
+        <body>
+          <ST><xhtml xmlns="http://www.w3.org/1999/xhtml" /></ST>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/cfc" handleUnknown="implementation">
+              <CFC>
+                <comment localId="20" height="2" width="10"><position x="1" y="0" /><content><xhtml xmlns="http://www.w3.org/1999/xhtml">Ventilator mit Nachlauf</xhtml></content></comment>
+                <inVariable localId="1"><position x="1" y="2" /><connectionPointOut><expression /></connectionPointOut><expression>Freigabe</expression></inVariable>
+                <inVariable localId="2"><position x="1" y="3" /><connectionPointOut><expression /></connectionPointOut><expression>Stoerung</expression></inVariable>
+                <connector localId="3" name=""><position x="0" y="0" /><connectionPointIn><connection refLocalId="1" formalParameter="Freigabe" /></connectionPointIn></connector>
+                <block localId="4" executionOrderId="0" typeName="AND">
+                  <position x="5" y="2" />
+                  <inputVariables>
+                    <variable formalParameter="In1"><connectionPointIn><relPosition x="0" y="0" /><connection refLocalId="3" /></connectionPointIn></variable>
+                    <variable formalParameter="In2" negated="true"><connectionPointIn><relPosition x="0" y="1" /><connection refLocalId="2" /></connectionPointIn></variable>
+                  </inputVariables>
+                  <inOutVariables />
+                  <outputVariables><variable formalParameter="Out1"><connectionPointOut><relPosition x="0" y="0" /><expression /></connectionPointOut></variable></outputVariables>
+                  <addData><data name="http://www.3s-software.com/plcopenxml/cfccalltype" handleUnknown="implementation"><CallType xmlns="">operator</CallType></data></addData>
+                </block>
+                <connector localId="5" name="Lauf"><position x="9" y="2" /><connectionPointIn><connection refLocalId="4" formalParameter="Out1" /></connectionPointIn></connector>
+                <continuation localId="6" name="Lauf"><position x="1" y="6" /><connectionPointOut /></continuation>
+                <inVariable localId="7"><position x="1" y="7" /><connectionPointOut><expression /></connectionPointOut><expression>T#5S</expression></inVariable>
+                <block localId="8" executionOrderId="1" typeName="TOF" instanceName="tNachlauf">
+                  <position x="5" y="6" />
+                  <inputVariables>
+                    <variable formalParameter="IN"><connectionPointIn><connection refLocalId="6" /></connectionPointIn></variable>
+                    <variable formalParameter="PT"><connectionPointIn><connection refLocalId="7" /></connectionPointIn></variable>
+                  </inputVariables>
+                  <inOutVariables />
+                  <outputVariables>
+                    <variable formalParameter="Q"><connectionPointOut><expression>Ventilator</expression></connectionPointOut></variable>
+                    <variable formalParameter="ET"><connectionPointOut><expression /></connectionPointOut></variable>
+                  </outputVariables>
+                  <addData><data name="http://www.3s-software.com/plcopenxml/cfccalltype" handleUnknown="implementation"><CallType xmlns="">functionblock</CallType></data></addData>
+                </block>
+                <inVariable localId="9"><position x="1" y="10" /><connectionPointOut><expression /></connectionPointOut><expression>Temp</expression></inVariable>
+                <inVariable localId="10"><position x="1" y="11" /><connectionPointOut><expression /></connectionPointOut><expression>1.5</expression></inVariable>
+                <inVariable localId="11"><position x="1" y="12" /><connectionPointOut><expression /></connectionPointOut><expression>2.5</expression></inVariable>
+                <block localId="12" executionOrderId="2" typeName="ADD">
+                  <position x="5" y="10" />
+                  <inputVariables>
+                    <variable formalParameter="EN"><connectionPointIn><connection refLocalId="1" /></connectionPointIn></variable>
+                    <variable formalParameter="In1"><connectionPointIn><connection refLocalId="9" /></connectionPointIn></variable>
+                    <variable formalParameter="In2"><connectionPointIn><connection refLocalId="10" /></connectionPointIn></variable>
+                    <variable formalParameter="In3"><connectionPointIn><connection refLocalId="11" /></connectionPointIn></variable>
+                  </inputVariables>
+                  <inOutVariables />
+                  <outputVariables>
+                    <variable formalParameter="ENO"><connectionPointOut><expression /></connectionPointOut></variable>
+                    <variable formalParameter="Out1"><connectionPointOut><expression /></connectionPointOut></variable>
+                  </outputVariables>
+                  <addData><data name="http://www.3s-software.com/plcopenxml/cfccalltype" handleUnknown="implementation"><CallType xmlns="">operator</CallType></data></addData>
+                </block>
+                <outVariable localId="13" executionOrderId="3"><position x="10" y="10" /><connectionPointIn><connection refLocalId="12" formalParameter="Out1" /></connectionPointIn><expression>Summe</expression></outVariable>
+                <outVariable localId="14" executionOrderId="4"><position x="10" y="12" /><connectionPointIn><connection refLocalId="12" formalParameter="ENO" /></connectionPointIn><expression>Laeuft</expression></outVariable>
+                <return localId="15"><position x="10" y="14" /><connectionPointIn><connection refLocalId="2" /></connectionPointIn></return>
+              </CFC>
+            </data>
+          </addData>
+        </body>
+        <addData>
+          <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+            <InterfaceAsPlainText><xhtml xmlns="http://www.w3.org/1999/xhtml">FUNCTION_BLOCK FB_Lueftung
+VAR_INPUT
+	Freigabe : BOOL;
+	Stoerung : BOOL;
+	Temp : REAL;
+END_VAR
+VAR_OUTPUT
+	Ventilator : BOOL;
+	Summe : REAL;
+	Laeuft : BOOL;
+END_VAR
+VAR
+	tNachlauf : TOF;
+END_VAR
+</xhtml></InterfaceAsPlainText>
+          </data>
+        </addData>
+      </pou>
+    </pous>
+  </types>
+  <instances><configurations /></instances>
+</project>
