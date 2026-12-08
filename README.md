@@ -111,7 +111,7 @@ contextStorage: {
 
 ## Examples
 
-Import via Menu > Import > Examples. `examples/Elternhaus-Heizung.json` is a complete heating control with Shelly BLU TRV over MQTT, written only in ST (variable names in German). `examples/cfc/FB_Pumpe_CFC.cfc.json` is a CFC chart.
+Import via Menu > Import > Examples. `examples/Heating-ST-CFC-example.json` shows all nodes: a CFC chart (pump release, heating curve, room valve), an ST room controller and ST input nodes. `examples/Elternhaus-Heizung.json` is a complete heating control with Shelly BLU TRV over MQTT, written only in ST (variable names in German). `examples/cfc/FB_Pumpe_CFC.cfc.json` is a CFC chart.
 
 ## Tests
 

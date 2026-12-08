@@ -113,7 +113,7 @@ contextStorage: {
 
 ## Beispiele
 
-Import über Menü > Importieren > Beispiele. `examples/Elternhaus-Heizung.json` ist eine komplette Heizungssteuerung mit Shelly BLU TRV über MQTT, nur in ST. `examples/cfc/FB_Pumpe_CFC.cfc.json` ist ein CFC-Plan.
+Import über Menü > Importieren > Beispiele. `examples/Heating-ST-CFC-example.json` zeigt alle Nodes: einen CFC-Plan (Pumpenfreigabe, Heizkurve, Raumventil), einen ST-Raumregler und ST-Eingänge (englisch beschriftet). `examples/Elternhaus-Heizung.json` ist eine komplette Heizungssteuerung mit Shelly BLU TRV über MQTT, nur in ST. `examples/cfc/FB_Pumpe_CFC.cfc.json` ist ein CFC-Plan.
 
 ## Tests
 

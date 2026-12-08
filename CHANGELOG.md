@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.2
+- New English example `examples/Heating-ST-CFC-example.json` with CFC, ST and ST input nodes.
+
 ## 0.13.1
 - Online status line fully translated, also when the chart or code was changed.
 - "Chart changed" no longer shown for unchanged charts that were written by hand or by tools.

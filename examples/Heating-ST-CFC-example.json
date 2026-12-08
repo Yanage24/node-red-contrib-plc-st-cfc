@@ -1,0 +1,305 @@
+[
+ {
+  "id": "ex_tab",
+  "type": "tab",
+  "label": "ST and CFC example",
+  "info": "Example for node-red-contrib-plc-st-cfc: a CFC chart (pump release, heating curve, room valve) and an ST node (two-point room controller). The ST input nodes set single inputs. Open the CFC node and click Online to see the live values on the lines."
+ },
+ {
+  "id": "ex_lib",
+  "type": "st-library",
+  "name": "Example library",
+  "path": ""
+ },
+ {
+  "id": "ex_c0",
+  "type": "comment",
+  "z": "ex_tab",
+  "name": "CFC chart: open it and click \"Online\"",
+  "info": "",
+  "x": 200,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "ex_i1",
+  "type": "inject",
+  "z": "ex_tab",
+  "name": "Outside 8.5 °C",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "8.5",
+  "payloadType": "num",
+  "x": 130,
+  "y": 100,
+  "wires": [
+   [
+    "ex_in1"
+   ]
+  ]
+ },
+ {
+  "id": "ex_i2",
+  "type": "inject",
+  "z": "ex_tab",
+  "name": "Outside 18 °C",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "18",
+  "payloadType": "num",
+  "x": 130,
+  "y": 140,
+  "wires": [
+   [
+    "ex_in1"
+   ]
+  ]
+ },
+ {
+  "id": "ex_i3",
+  "type": "inject",
+  "z": "ex_tab",
+  "name": "Enable",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "true",
+  "payloadType": "bool",
+  "x": 130,
+  "y": 200,
+  "wires": [
+   [
+    "ex_in2"
+   ]
+  ]
+ },
+ {
+  "id": "ex_i4",
+  "type": "inject",
+  "z": "ex_tab",
+  "name": "Disable",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "false",
+  "payloadType": "bool",
+  "x": 130,
+  "y": 240,
+  "wires": [
+   [
+    "ex_in2"
+   ]
+  ]
+ },
+ {
+  "id": "ex_in1",
+  "type": "st-input",
+  "z": "ex_tab",
+  "name": "",
+  "input": "T_Outside",
+  "x": 330,
+  "y": 120,
+  "wires": [
+   [
+    "ex_cfc"
+   ]
+  ]
+ },
+ {
+  "id": "ex_in2",
+  "type": "st-input",
+  "z": "ex_tab",
+  "name": "",
+  "input": "Enable",
+  "x": 330,
+  "y": 220,
+  "wires": [
+   [
+    "ex_cfc"
+   ]
+  ]
+ },
+ {
+  "id": "ex_cfc",
+  "type": "st-cfc",
+  "z": "ex_tab",
+  "name": "Heating circuit",
+  "library": "ex_lib",
+  "plan": "{\"format\":\"st-cfc/1\",\"pou\":{\"name\":\"CFC\",\"kind\":\"FUNCTION_BLOCK\"},\"decl\":\"VAR_INPUT\\n\\tEnable     : BOOL := TRUE;\\n\\tT_Outside  : REAL := 8.5;\\n\\tT_Room     : REAL := 20.5;\\n\\tT_Setpoint : REAL := 21.0;\\nEND_VAR\\nVAR_OUTPUT\\n\\tPump   : BOOL;\\n\\tT_Flow : REAL;\\n\\tValve  : REAL;\\nEND_VAR\\nVAR\\n\\ttDelay : TON;\\nEND_VAR\",\"elements\":[{\"id\":\"c1\",\"type\":\"comment\",\"text\":\"Pump on when enabled and outside temperature below 15 \\u00b0C for 20 s\",\"x\":40,\"y\":0},{\"id\":\"e1\",\"type\":\"input\",\"expr\":\"Enable\",\"x\":40,\"y\":50},{\"id\":\"e2\",\"type\":\"input\",\"expr\":\"T_Outside\",\"x\":40,\"y\":110},{\"id\":\"e3\",\"type\":\"input\",\"expr\":\"15.0\",\"x\":40,\"y\":145},{\"id\":\"e4\",\"type\":\"box\",\"call\":\"LT\",\"x\":220,\"y\":105,\"order\":1},{\"id\":\"e5\",\"type\":\"box\",\"call\":\"AND\",\"x\":360,\"y\":55,\"order\":2},{\"id\":\"e6\",\"type\":\"box\",\"call\":\"TON\",\"instance\":\"tDelay\",\"x\":500,\"y\":55,\"order\":3,\"params\":{\"PT\":\"T#20S\"}},{\"id\":\"e7\",\"type\":\"output\",\"expr\":\"Pump\",\"x\":680,\"y\":65},{\"id\":\"c2\",\"type\":\"comment\",\"text\":\"Heating curve: T_Flow = 40 - 1.2 * T_Outside, limited to 25..55 \\u00b0C\",\"x\":40,\"y\":200},{\"id\":\"e8\",\"type\":\"box\",\"call\":\"MUL\",\"x\":220,\"y\":245,\"order\":4,\"params\":{\"IN2\":\"-1.2\"}},{\"id\":\"e9\",\"type\":\"box\",\"call\":\"ADD\",\"x\":360,\"y\":245,\"order\":5,\"params\":{\"IN2\":\"40.0\"}},{\"id\":\"e10\",\"type\":\"box\",\"call\":\"LIMIT\",\"x\":500,\"y\":245,\"order\":6,\"params\":{\"MN\":\"25.0\",\"MX\":\"55.0\"}},{\"id\":\"e11\",\"type\":\"output\",\"expr\":\"T_Flow\",\"x\":680,\"y\":255},{\"id\":\"c3\",\"type\":\"comment\",\"text\":\"Room valve: proportional to the room temperature deviation\",\"x\":40,\"y\":330},{\"id\":\"e12\",\"type\":\"input\",\"expr\":\"T_Setpoint\",\"x\":40,\"y\":380},{\"id\":\"e13\",\"type\":\"input\",\"expr\":\"T_Room\",\"x\":40,\"y\":415},{\"id\":\"e14\",\"type\":\"box\",\"call\":\"SUB\",\"x\":220,\"y\":375,\"order\":7},{\"id\":\"e15\",\"type\":\"box\",\"call\":\"MUL\",\"x\":360,\"y\":375,\"order\":8,\"params\":{\"IN2\":\"20.0\"}},{\"id\":\"e16\",\"type\":\"box\",\"call\":\"LIMIT\",\"x\":500,\"y\":375,\"order\":9,\"params\":{\"MN\":\"0.0\",\"MX\":\"100.0\"}},{\"id\":\"e17\",\"type\":\"output\",\"expr\":\"Valve\",\"x\":680,\"y\":385}],\"links\":[{\"from\":[\"e2\",\"OUT\"],\"to\":[\"e4\",\"IN1\"]},{\"from\":[\"e3\",\"OUT\"],\"to\":[\"e4\",\"IN2\"]},{\"from\":[\"e1\",\"OUT\"],\"to\":[\"e5\",\"IN1\"]},{\"from\":[\"e4\",\"OUT\"],\"to\":[\"e5\",\"IN2\"]},{\"from\":[\"e5\",\"OUT\"],\"to\":[\"e6\",\"IN\"]},{\"from\":[\"e6\",\"Q\"],\"to\":[\"e7\",\"IN\"]},{\"from\":[\"e2\",\"OUT\"],\"to\":[\"e8\",\"IN1\"]},{\"from\":[\"e8\",\"OUT\"],\"to\":[\"e9\",\"IN1\"]},{\"from\":[\"e9\",\"OUT\"],\"to\":[\"e10\",\"IN\"]},{\"from\":[\"e10\",\"OUT\"],\"to\":[\"e11\",\"IN\"]},{\"from\":[\"e12\",\"OUT\"],\"to\":[\"e14\",\"IN1\"]},{\"from\":[\"e13\",\"OUT\"],\"to\":[\"e14\",\"IN2\"]},{\"from\":[\"e14\",\"OUT\"],\"to\":[\"e15\",\"IN1\"]},{\"from\":[\"e15\",\"OUT\"],\"to\":[\"e16\",\"IN\"]},{\"from\":[\"e16\",\"OUT\"],\"to\":[\"e17\",\"IN\"]}]}",
+  "mode": "cycle",
+  "cycle": 100,
+  "emit": "change",
+  "outmode": "object",
+  "outputs": 1,
+  "inList": [],
+  "outList": [],
+  "x": 540,
+  "y": 170,
+  "wires": [
+   [
+    "ex_dbg1"
+   ]
+  ]
+ },
+ {
+  "id": "ex_dbg1",
+  "type": "debug",
+  "z": "ex_tab",
+  "name": "Heating circuit",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 760,
+  "y": 170,
+  "wires": []
+ },
+ {
+  "id": "ex_c1",
+  "type": "comment",
+  "z": "ex_tab",
+  "name": "ST node: two-point controller",
+  "info": "",
+  "x": 180,
+  "y": 320,
+  "wires": []
+ },
+ {
+  "id": "ex_i5",
+  "type": "inject",
+  "z": "ex_tab",
+  "name": "Room 19.8 °C",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "19.8",
+  "payloadType": "num",
+  "x": 130,
+  "y": 380,
+  "wires": [
+   [
+    "ex_in3"
+   ]
+  ]
+ },
+ {
+  "id": "ex_i6",
+  "type": "inject",
+  "z": "ex_tab",
+  "name": "Room 22 °C",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "22",
+  "payloadType": "num",
+  "x": 130,
+  "y": 420,
+  "wires": [
+   [
+    "ex_in3"
+   ]
+  ]
+ },
+ {
+  "id": "ex_in3",
+  "type": "st-input",
+  "z": "ex_tab",
+  "name": "",
+  "input": "T_Room",
+  "x": 330,
+  "y": 400,
+  "wires": [
+   [
+    "ex_st"
+   ]
+  ]
+ },
+ {
+  "id": "ex_st",
+  "type": "st-function",
+  "z": "ex_tab",
+  "name": "Room controller",
+  "library": "ex_lib",
+  "decl": "VAR_INPUT\n\tT_Room     : REAL := 20.5;\n\tT_Setpoint : REAL := 21.0;\nEND_VAR\nVAR_OUTPUT\n\tHeat       : BOOL;\nEND_VAR\nVAR\n\tHyst       : REAL := 0.5;\nEND_VAR",
+  "code": "(* Two-point room controller with hysteresis *)\nIF T_Room < T_Setpoint - Hyst THEN\n\tHeat := TRUE;\nELSIF T_Room > T_Setpoint + Hyst THEN\n\tHeat := FALSE;\nEND_IF;",
+  "mode": "msg",
+  "cycle": 100,
+  "emit": "always",
+  "outmode": "object",
+  "outputs": 1,
+  "inList": [],
+  "outList": [],
+  "x": 540,
+  "y": 400,
+  "wires": [
+   [
+    "ex_dbg2"
+   ]
+  ]
+ },
+ {
+  "id": "ex_dbg2",
+  "type": "debug",
+  "z": "ex_tab",
+  "name": "Room controller",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 760,
+  "y": 400,
+  "wires": []
+ }
+]
