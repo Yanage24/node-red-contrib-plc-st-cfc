@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1
+- Online status line fully translated, also when the chart or code was changed.
+- "Chart changed" no longer shown for unchanged charts that were written by hand or by tools.
+- Comment boxes wide enough for their text.
+- Screenshots in the README.
+
 ## 0.13.0
 - English and German: editor texts, help, log messages and OSCAT descriptions follow the Node-RED language. `ST_LANG` fixes the runtime language.
 - `msg.reset = "cold"` as an alias for `"kalt"`, status colours also for ERROR/WARNING.

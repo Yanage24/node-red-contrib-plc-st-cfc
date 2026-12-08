@@ -293,7 +293,7 @@ function make(RED) {
     const gvlRoots = () => [...lib.gvls.values()].filter((g) => !g.ast.system && g.vars).map((g) => ({
       name: g.name, type: { k: 'gvl', vars: g.vars, name: g.name }, get: () => lib.L.G[g.name.toUpperCase()], set: null,
     }));
-    const hash = codeHash(isCfc ? config.plan : srcCode);
+    const hash = codeHash(isCfc ? (() => { try { return JSON.stringify(JSON.parse(config.plan)); } catch (e) { return config.plan; } })() : srcCode);
     node.online = {
       snapshot() {
         const rows = [];

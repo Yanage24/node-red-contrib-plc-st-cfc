@@ -6,6 +6,8 @@
 
 Der Editor folgt der Sprache des Node-RED-Editors (Deutsch oder Englisch). Log-Meldungen folgen der Sprache der Node-RED-Laufzeit; mit `ST_LANG=de` bzw. `ST_LANG=en` lässt sie sich fest einstellen.
 
+![CFC-Editor online](https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/cfc-online.png)
+
 ## Funktionen
 
 - **ST-Node:** Funktionsbaustein in Structured Text mit Deklarationsfeld und Codefeld wie in Codesys. Läuft bei jeder Nachricht oder zyklisch wie eine SPS-Task.
@@ -15,6 +17,18 @@ Der Editor folgt der Sprache des Node-RED-Editors (Deutsch oder Englisch). Log-M
 - **OSCAT BASIC und BUILDING** (rund 600 Bausteine) mit gegliederter Bausteinliste, Beschreibungen, Pin-Hilfe beim Darüberfahren und der Originaldokumentation offline (EPL-2.0).
 - **Import von CFC aus Codesys** über PLCopen XML.
 - **Doppelklick** auf eine Box zeigt Beschreibung, Quelltext und die Online-Werte der Instanz. Bei CFC-Bausteinen öffnet er den Plan darunter, Ebene um Ebene, wie das Öffnen von Instanzen in Codesys.
+
+### Screenshots
+
+| Verschachtelter CFC-Baustein, Online-Werte der Instanz | OSCAT-Dokumentation per Doppelklick |
+|---|---|
+| ![Verschachtelter CFC](https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/cfc-nested.png) | ![OSCAT-Doku](https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/cfc-docs.png) |
+
+| ST-Node online |
+|---|
+| <img src="https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/st-online.png" width="420" alt="ST-Node online"> |
+
+(Screenshots mit englischer Oberfläche.)
 
 ## Installation
 

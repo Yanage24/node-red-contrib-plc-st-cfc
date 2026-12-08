@@ -287,7 +287,7 @@
       if (e.type === 'comment') {
         var lines = String(e.text || '').split('\n'), m = 4;
         lines.forEach(function (l) { m = Math.max(m, l.length); });
-        g.w = m * CH + 14; g.h = lines.length * 15 + 8; g.lines = lines;
+        g.w = Math.ceil(m * CH * 1.06) + 16; g.h = lines.length * 15 + 8; g.lines = lines;
         return g;
       }
       var label = e.type === 'input' || e.type === 'output' ? String(e.expr || '???') : String(e.name || '???');
@@ -1102,13 +1102,13 @@
         success: function (d) {
           onl.busy = false;
           if (!onl.timer) return;
-          if (!d.ok) { onl.data = null; onl.rows = {}; $onInfo.css('color', 'var(--red-ui-text-color-error, #c00)').text(d.error || 'nicht online'); redraw(); return; }
+          if (!d.ok) { onl.data = null; onl.rows = {}; $onInfo.css('color', 'var(--red-ui-text-color-error, #c00)').text(d.error || L('nicht online')); redraw(); return; }
           onl.data = d; onl.rows = {};
           d.rows.forEach(function (r) { if (!r.g) onl.rows[r.p.replace(/\s+/g, '').toUpperCase()] = r; });
           var same = window.stCodeHash ? window.stCodeHash(JSON.stringify(getPlan())) === d.hash : true;
-          $onInfo.css('color', '').html('<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#2e7d32"></span> online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe') +
-            (d.forces.length ? ' · <b style="color:#c62828">' + d.forces.length + ' geforct</b> <a href="#" class="st-cfc-unf">aufheben</a>' : '') +
-            (same ? '' : ' · <b style="color:#e65100">Plan geändert, Werte gelten für die deployte Version</b>'));
+          $onInfo.css('color', '').html('<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#2e7d32"></span> ' + L('online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe')) +
+            (d.forces.length ? ' · <b style="color:#c62828">' + L(d.forces.length + ' geforct') + '</b> <a href="#" class="st-cfc-unf">' + L('aufheben') + '</a>' : '') +
+            (same ? '' : ' · <b style="color:#e65100">' + L('Plan geändert, Werte gelten für die deployte Version') + '</b>'));
           if (info && info.tab === 'online' && !$root.find('.st-cfc-onpop').length) renderInfoOnline();
           if (info && info.nested) info.nested.refresh(onl);
           $onInfo.find('.st-cfc-unf').on('click', function (ev) { ev.preventDefault(); $.ajax({ url: 'st-function/' + node.id + '/online', type: 'POST', contentType: 'application/json', data: JSON.stringify({ action: 'unforceAll' }), success: poll }); });

@@ -197,9 +197,10 @@
         if (!d.ok) { $info.text(d.error).css('color', 'var(--red-ui-text-color-error, #c00)'); $tbody.empty(); structKey = ''; clearDecos(); return; }
         lastData = d;
         var same = window.stCodeHash(getCode()) === d.hash;
-        $info.css('color', '').html('<span class="st-on-dot"></span> online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe') +
-          (d.forces.length ? ' · <b style="color:#c62828">' + d.forces.length + ' geforct</b>' : '') +
-          (same ? '' : ' · <b style="color:#e65100">Code geändert, Werte gelten für die deployte Version</b>'));
+        var T = function (x) { return window.stI18n && window.stI18n.on ? window.stI18n.t(x) : x; };
+        $info.css('color', '').html('<span class="st-on-dot"></span> ' + T('online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe')) +
+          (d.forces.length ? ' · <b style="color:#c62828">' + T(d.forces.length + ' geforct') + '</b>' : '') +
+          (same ? '' : ' · <b style="color:#e65100">' + T('Code geändert, Werte gelten für die deployte Version') + '</b>'));
         $('#st-unforce-all').toggle(d.forces.length > 0);
         render(d);
         decorate(d.rows);

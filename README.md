@@ -6,6 +6,8 @@
 
 The editor follows the language of the Node-RED editor (English or German). Runtime log messages follow the language of the Node-RED runtime; set `ST_LANG=en` or `ST_LANG=de` to fix it.
 
+![CFC editor online](https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/cfc-online.png)
+
 ## Features
 
 - **ST node:** a function block in Structured Text with a declaration field and code field like in CODESYS. Runs on every message or cyclically like a PLC task.
@@ -15,6 +17,16 @@ The editor follows the language of the Node-RED editor (English or German). Runt
 - **OSCAT BASIC and BUILDING** (about 600 blocks) with grouped block list, descriptions, pin help on hover and the original documentation offline (EPL-2.0).
 - **Import CFC from CODESYS** via PLCopen XML.
 - **Double-click** on a box opens description, source code and the online values of the instance. For CFC blocks it opens the nested chart, level by level, like opening instances in CODESYS.
+
+### Screenshots
+
+| Nested CFC block, online values of the instance | OSCAT documentation on double-click |
+|---|---|
+| ![Nested CFC](https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/cfc-nested.png) | ![OSCAT docs](https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/cfc-docs.png) |
+
+| ST node online |
+|---|
+| <img src="https://raw.githubusercontent.com/Yanage24/node-red-contrib-plc-st-cfc/main/docs/images/st-online.png" width="420" alt="ST node online"> |
 
 ## Installation
 
