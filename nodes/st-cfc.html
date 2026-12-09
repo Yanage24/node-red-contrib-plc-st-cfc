@@ -92,6 +92,10 @@
       '.st-cfc-toolbar .st-sep { width:8px; }',
       '.st-cfc-decl-head { cursor:pointer; font-size:12px; user-select:none; margin-bottom:2px; }',
       '.st-cfc-main { display:flex; gap:6px; min-height:200px; flex:1 1 auto; }',
+      '.st-cfc.st-cfc-gfx .st-cfc-declwrap { display:none; }',
+      '.st-cfc.st-cfc-full .st-cfc-decl-exp { display:none; }',
+      '.st-cfc-gfx-btn { position:absolute; top:4px; right:4px; z-index:5; opacity:.75; }',
+      '.st-cfc-gfx-btn:hover { opacity:1; }',
       '.st-cfc-canvas { flex:1 1 auto; position:relative; border:1px solid var(--red-ui-form-input-border-color, #ccc); border-radius:2px; overflow:hidden; outline:none; background:var(--red-ui-workspace-background, #fff); }',
       '.st-cfc-canvas:focus { border-color:var(--red-ui-form-input-focus-color, #85898c); }',
       '.st-cfc-canvas svg { width:100%; height:100%; display:block; user-select:none; font-family:monospace; font-size:12px; }',
@@ -202,19 +206,24 @@
     btn('fa-arrows-alt', 'Alles einpassen', fit); sep();
     btn('fa-download', 'Plan als .cfc.json speichern', exportPlan);
     btn('fa-upload', 'Plan laden: .cfc.json oder CFC aus Codesys (Projekt > PLCopenXML exportieren)', function () { $file.trigger('click'); }, 'Import');
-    $fullBtn = btn('fa-expand', 'Grafikeditor im Vollbild (Esc beendet)', toggleFull, 'Vollbild'); sep();
+    $fullBtn = btn('fa-expand', 'Deklaration und Grafik im Vollbild (Esc beendet)', function () { toggleFull(false); }, 'Vollbild'); sep();
     $onBtn = btn('fa-plug', 'Live-Werte des deployten Bausteins auf den Linien anzeigen, wie online in Codesys', function () { if (onl.timer) onlineStop(); else onlineStart(); }, 'Online');
     $onInfo = $('<span class="st-cfc-oninfo">').appendTo($tb);
     }
     var $file = $('<input type="file" accept=".json,.xml" style="display:none">').appendTo($root);
 
-    var $declWrap = $('<div>').appendTo($root);
+    var $declWrap = $('<div class="st-cfc-declwrap">').appendTo($root);
     var $declHead = $('<div class="st-cfc-decl-head"><i class="fa fa-caret-down"></i> Deklaration</div>').appendTo($declWrap);
     var $declPos = $('<div style="position:relative">').appendTo($declWrap);
     var $declExp = $('<div style="position:absolute; right:0; top:0; z-index:10;"><button type="button" class="red-ui-button red-ui-button-small st-cfc-decl-exp"><i class="fa fa-expand"></i></button></div>').appendTo($declPos);
     var $declBox = $('<div class="node-text-editor" id="st-cfc-decl" style="height:120px">').appendTo($declPos);
     var $main = $('<div class="st-cfc-main">').appendTo($root);
     var $canvas = $('<div class="st-cfc-canvas" tabindex="0">').appendTo($main);
+    var $gfxBtn = ro ? $('<span>') : $('<button type="button" class="red-ui-button red-ui-button-small st-cfc-gfx-btn"><i class="fa fa-expand"></i></button>')
+      .attr('title', 'Nur Grafik vergrössern (Esc beendet)')
+      .on('mousedown', function (e) { e.stopPropagation(); })
+      .on('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleFull(true); })
+      .appendTo($canvas);
     var $side = $('<div class="st-cfc-side">').appendTo($main);
     var $search = $('<input type="text" placeholder="Baustein suchen">').appendTo($side);
     var $list = $('<div class="st-cfc-list">').appendTo($side);
@@ -1142,17 +1151,20 @@
 
     // ---------- Vollbild ----------
     function isNative() { return document.fullscreenElement === $root[0]; }
-    function setFullUi(on) {
-      $root.toggleClass('st-cfc-full', on).toggleClass('st-cfc-native', on && isNative());
-      $fullBtn.html('<i class="fa ' + (on ? 'fa-compress' : 'fa-expand') + '"></i> ' + (on ? 'Vollbild beenden' : 'Vollbild'));
-      setTimeout(function () { self.layout(); }, 30);
+    // gfx = true: nur die Grafik (Deklaration ausgeblendet), sonst Deklaration und Grafik zusammen
+    function setFullUi(on, gfx) {
+      $root.toggleClass('st-cfc-full', on).toggleClass('st-cfc-native', on && isNative()).toggleClass('st-cfc-gfx', !!(on && gfx));
+      $fullBtn.html('<i class="fa ' + (on ? 'fa-compress' : 'fa-expand') + '"></i> ' + L(on ? 'Vollbild beenden' : 'Vollbild'));
+      $gfxBtn.find('i').attr('class', 'fa ' + (on ? 'fa-compress' : 'fa-expand'));
+      $gfxBtn.attr('title', L(on ? 'Vollbild beenden' : 'Nur Grafik vergrössern (Esc beendet)'));
+      setTimeout(function () { self.layout(); fit(); }, 30);
     }
-    function toggleFull() {
+    function toggleFull(gfx) {
       if (isNative()) { document.exitFullscreen(); return; }
       if ($root.hasClass('st-cfc-full')) { setFullUi(false); return; }
       var r = $root[0];
-      if (r.requestFullscreen) r.requestFullscreen().then(function () { setFullUi(true); }).catch(function () { setFullUi(true); });
-      else setFullUi(true);
+      if (r.requestFullscreen) r.requestFullscreen().then(function () { setFullUi(true, gfx); }).catch(function () { setFullUi(true, gfx); });
+      else setFullUi(true, gfx);
     }
     function onFsChange() { if (!isNative() && $root.hasClass('st-cfc-native')) setFullUi(false); }
     document.addEventListener('fullscreenchange', onFsChange);
@@ -1191,7 +1203,7 @@
       window.removeEventListener('mouseup', onUp);
       clearTimeout(declTimer);
       decl.destroy();
-      $root.removeClass('st-cfc-full');
+      $root.removeClass('st-cfc-full st-cfc-gfx');
     };
     self._debug = { plan: function () { return plan; }, select: function (id) { sel = {}; if (id) sel[id] = true; render(); }, view: function () { return view; }, errors: function () { return errs; } };
 

@@ -54,7 +54,7 @@ Previous package name: `node-red-contrib-structured-text`. Uninstall it first, o
 
 The code is the body of a function block with `VAR_INPUT`, `VAR_OUTPUT` and `VAR`.
 
-- The declaration area can be resized with the handle below it (double-click fits it to the content).
+- The declaration area can be resized with the handle below it (double-click fits it to the content). *Full screen* shows declaration and code over the whole screen.
 - Inputs come from `msg.payload` as an object, e.g. `{"Enable": true, "T_Outside": 2.5}`, or individually with `msg.topic` = input name.
 - Outputs leave as an object in `msg.payload`, or one port per `VAR_OUTPUT` (`msg.topic` = name).
 - Execution **on every message** or **cyclic** with adjustable cycle time. In cyclic mode messages only set the inputs.
@@ -67,6 +67,7 @@ The code is the body of a function block with `VAR_INPUT`, `VAR_OUTPUT` and `VAR
 
 Same runtime as the ST node, but the program is drawn as a CFC chart.
 
+- *Full screen* shows declaration and chart, the expand button in the chart corner enlarges only the chart.
 - Layout like CODESYS: declaration at the top, drawing area, block list on the right, properties of the selected box at the bottom.
 - Insert blocks by drag or click, connect pins by dragging, right-click on an input negates it.
 - Execution order numbers on every box. *Data flow* and *Position* renumber everything.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+- ST node: full screen mode for declaration and code together (button next to Online, Esc exits).
+- CFC node: expand button in the chart enlarges only the chart (declaration hidden). The Full screen button still shows declaration and chart together.
+
 ## 0.14.1
 - Expand button on the declaration area in the ST and CFC editor (opens the large text editor, like the code field).
 

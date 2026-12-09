@@ -56,7 +56,7 @@ Bisheriger Paketname: `node-red-contrib-structured-text`. Vorher deinstallieren,
 
 Der Code entspricht dem Inhalt eines Funktionsbausteins mit `VAR_INPUT`, `VAR_OUTPUT` und `VAR`.
 
-- Das Deklarationsfeld lässt sich am Griff darunter grösser oder kleiner ziehen (Doppelklick passt es an den Inhalt an).
+- Das Deklarationsfeld lässt sich am Griff darunter grösser oder kleiner ziehen (Doppelklick passt es an den Inhalt an). *Vollbild* zeigt Deklaration und Code über den ganzen Bildschirm.
 - Eingänge kommen aus `msg.payload` als Objekt, z. B. `{"Freigabe": true, "Temp_Aussen": 2.5}`, oder einzeln über `msg.topic` = Name des Eingangs.
 - Ausgänge gehen als Objekt in `msg.payload` raus oder über einen Port pro `VAR_OUTPUT` (`msg.topic` = Name).
 - Ausführung **bei jeder Nachricht** oder **zyklisch** mit einstellbarer Zykluszeit. Im zyklischen Modus setzen Nachrichten nur die Eingänge.
@@ -69,6 +69,7 @@ Der Code entspricht dem Inhalt eines Funktionsbausteins mit `VAR_INPUT`, `VAR_OU
 
 Läuft wie der ST-Node, das Programm wird aber als CFC-Plan gezeichnet.
 
+- *Vollbild* zeigt Deklaration und Grafik, der Erweitern-Knopf in der Ecke der Grafik vergrössert nur die Grafik.
 - Aufbau wie in Codesys: Deklaration oben, Zeichenfläche, Bausteinliste rechts, Eigenschaften der ausgewählten Box unten.
 - Bausteine per Ziehen oder Klick einfügen, Pins durch Ziehen verbinden, Rechtsklick auf einen Eingang negiert.
 - Abarbeitungsnummern an jeder Box. *Datenfluss* und *Position* nummerieren alles neu.

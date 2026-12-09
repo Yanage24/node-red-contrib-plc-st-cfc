@@ -35,7 +35,7 @@
   // Stile fuer den Online-Modus global einhaengen (gelten auch im grossen Editor)
   if (!document.getElementById('st-online-css')) {
     var st = document.createElement('style'); st.id = 'st-online-css';
-    st.textContent = ".monaco-editor .st-ov { background: rgba(46,125,50,.12); border: 1px solid rgba(46,125,50,.45); border-radius: 3px; color: #2e7d32; font-size: 90%; margin-left: 3px; }\n      .monaco-editor .st-ov-t { background: rgba(21,101,192,.14); border-color: rgba(21,101,192,.5); color: #1565c0; font-weight: 600; }\n      .monaco-editor .st-ov-f { background: rgba(198,40,40,.14); border-color: rgba(198,40,40,.6); color: #c62828; font-weight: 600; }\n      .st-online-table { max-height: 260px; overflow: auto; border: 1px solid var(--red-ui-form-input-border-color, #ccc); border-radius: 2px; }\n      .st-online-table table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: monospace; }\n      .st-online-table td { padding: 2px 6px; border-bottom: 1px solid rgba(128,128,128,.15); white-space: nowrap; }\n      .st-online-table tr.st-grp { cursor: pointer; }\n      .st-on-type { opacity: .6; }\n      .st-on-val { cursor: pointer; min-width: 120px; }\n      .st-on-val:hover { background: rgba(128,128,128,.12); }\n      .st-on-true { color: #1565c0; font-weight: 600; }\n      .st-on-false { opacity: .7; }\n      .st-on-forced { color: #c62828; font-weight: 700; }\n      .st-on-forced .st-on-v::after { content: ' F'; }\n      .st-on-sec { margin-left: 6px; font-size: 10px; opacity: .55; }\n      .st-on-input { width: 140px !important; height: 22px !important; font-family: monospace; }\n      .st-on-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2e7d32; }\n      #st-held { margin-top: 6px; font-size: 12px; background: rgba(21,101,192,.08); padding: 6px; border-radius: 3px; }\n      .st-held-list { font-family: monospace; font-size: 11px; margin-top: 4px; white-space: pre; overflow-x: auto; }";
+    st.textContent = ".monaco-editor .st-ov { background: rgba(46,125,50,.12); border: 1px solid rgba(46,125,50,.45); border-radius: 3px; color: #2e7d32; font-size: 90%; margin-left: 3px; }\n      .monaco-editor .st-ov-t { background: rgba(21,101,192,.14); border-color: rgba(21,101,192,.5); color: #1565c0; font-weight: 600; }\n      .monaco-editor .st-ov-f { background: rgba(198,40,40,.14); border-color: rgba(198,40,40,.6); color: #c62828; font-weight: 600; }\n      .st-online-table { max-height: 260px; overflow: auto; border: 1px solid var(--red-ui-form-input-border-color, #ccc); border-radius: 2px; }\n      .st-online-table table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: monospace; }\n      .st-online-table td { padding: 2px 6px; border-bottom: 1px solid rgba(128,128,128,.15); white-space: nowrap; }\n      .st-online-table tr.st-grp { cursor: pointer; }\n      .st-on-type { opacity: .6; }\n      .st-on-val { cursor: pointer; min-width: 120px; }\n      .st-on-val:hover { background: rgba(128,128,128,.12); }\n      .st-on-true { color: #1565c0; font-weight: 600; }\n      .st-on-false { opacity: .7; }\n      .st-on-forced { color: #c62828; font-weight: 700; }\n      .st-on-forced .st-on-v::after { content: ' F'; }\n      .st-on-sec { margin-left: 6px; font-size: 10px; opacity: .55; }\n      .st-on-input { width: 140px !important; height: 22px !important; font-family: monospace; }\n      .st-on-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2e7d32; }\n      #st-held { margin-top: 6px; font-size: 12px; background: rgba(21,101,192,.08); padding: 6px; border-radius: 3px; }\n      .st-full { position: fixed; top: 44px; left: 8px; right: 8px; bottom: 8px; z-index: 1000; background: var(--red-ui-secondary-background, #fff); padding: 12px 16px; overflow: auto; box-shadow: 0 0 12px rgba(0,0,0,.35); border-radius: 4px; }\n      .st-full.st-full-native { top: 0; left: 0; right: 0; bottom: 0; border-radius: 0; }\n      .st-full #st-expand-code, .st-full #st-expand-decl { display: none; }\n      .st-held-list { font-family: monospace; font-size: 11px; margin-top: 4px; white-space: pre; overflow-x: auto; }";
     document.head.appendChild(st);
   }
   // ================= Online-Modus wie in Codesys =================
@@ -363,6 +363,50 @@
       });
       this.__online = window.stOnline(node, function () { return node.editor; }, { getCode: node.__code, getExtra: function () { return node.declEditor; } });
       window.stExpandEditor2('#st-expand-decl', function () { return node.declEditor; });
+      // Vollbild: Deklaration, Code und Knoepfe zusammen ueber den ganzen Bildschirm
+      var T = function (x) { return window.stI18n && window.stI18n.on ? window.stI18n.t(x) : x; };
+      var $fullBtn = $('<button type="button" class="red-ui-button" id="st-full-btn"><i class="fa fa-expand"></i> ' + T('Vollbild') + '</button>')
+        .attr('title', T('Deklaration und Code im Vollbild (Esc beendet)')).insertAfter('#st-online').before(' ');
+      var full = null;
+      var fullLayout = function () {
+        if (!full) return;
+        var other = 0;
+        full.$ov.children().each(function () { if (!$(this).hasClass('node-text-editor-row')) other += $(this).outerHeight(true); });
+        var h = full.$ov.innerHeight() - other - 40;
+        $('#node-input-code-editor').css('height', Math.max(150, h) + 'px');
+        node.editor.resize(); node.declEditor.resize();
+      };
+      var fullExit = function () {
+        if (!full) return;
+        var f = full; full = null;
+        f.rows.forEach(function (r, i) { f.marks[i].replaceWith(r); });
+        f.$ov.remove();
+        $(document).off('keydown.stfull');
+        document.removeEventListener('fullscreenchange', f.onFs);
+        $fullBtn.html('<i class="fa fa-expand"></i> ' + T('Vollbild'));
+        setTimeout(function () { $(window).trigger('resize'); }, 30);
+      };
+      var fullEnter = function () {
+        var rows = [$('#node-input-decl-editor').closest('.form-row'), $('#node-input-code-editor').closest('.form-row'), $('#st-check').closest('.form-row')];
+        var marks = rows.map(function (r) { var m = $('<span style="display:none">'); m.insertBefore(r); return m; });
+        var $ov = $('<div class="st-full">').appendTo('#dialog-form');
+        rows.forEach(function (r) { r.appendTo($ov); });
+        full = { $ov: $ov, rows: rows, marks: marks, native: false };
+        full.onFs = function () { if (full && full.native && document.fullscreenElement !== $ov[0]) fullExit(); };
+        document.addEventListener('fullscreenchange', full.onFs);
+        $(document).on('keydown.stfull', function (ev) { if (ev.key === 'Escape' && full && !full.native) { ev.stopPropagation(); fullExit(); } });
+        $fullBtn.html('<i class="fa fa-compress"></i> ' + T('Vollbild beenden'));
+        var done = function () { setTimeout(fullLayout, 50); };
+        if ($ov[0].requestFullscreen) $ov[0].requestFullscreen().then(function () { if (full) { full.native = true; $ov.addClass('st-full-native'); } done(); }).catch(done);
+        else done();
+      };
+      $fullBtn.on('click', function (e) {
+        e.preventDefault();
+        if (!full) { fullEnter(); return; }
+        if (full.native && document.fullscreenElement) document.exitFullscreen(); else fullExit();
+      });
+      node.__fullExit = function () { if (full && full.native && document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { /* schon zu */ } } fullExit(); };
+      node.__fullLayout = function () { if (full) { fullLayout(); return true; } return false; };
       window.stExpandEditor2('#st-expand-code', function () { return node.editor; }, function (big) { node.__online && node.__online.setBig(big); });
       $('#node-input-mode').on('change', function () { $('.st-cycle-row').toggle($(this).val() === 'cycle'); }).trigger('change');
       $('#st-check').on('click', function (e) {
@@ -400,17 +444,20 @@
       this.inList = d.inputs;
       this.outList = d.outputs;
       $('#node-input-outputs').val($('#node-input-outmode').val() === 'split' ? d.outputs.length : 1);
+      if (this.__fullExit) { this.__fullExit(); delete this.__fullExit; delete this.__fullLayout; }
       if (this.__online) { this.__online.stop(); delete this.__online; }
       this.editor.destroy(); delete this.editor;
       this.declEditor.destroy(); delete this.declEditor;
     },
     oneditcancel: function () {
+      if (this.__fullExit) { this.__fullExit(); delete this.__fullExit; delete this.__fullLayout; }
       if (this.__online) { this.__online.stop(); delete this.__online; }
       this.editor.destroy(); delete this.editor;
       this.declEditor.destroy(); delete this.declEditor;
     },
     oneditresize: function (size) {
       this.__resize = function () { $(window).trigger('resize'); };
+      if (this.__fullLayout && this.__fullLayout()) return;
       var rows = $('#dialog-form>div:not(.node-text-editor-row)');
       var height = $('#dialog-form').height();
       for (var i = 0; i < rows.length; i++) height -= $(rows[i]).outerHeight(true);
