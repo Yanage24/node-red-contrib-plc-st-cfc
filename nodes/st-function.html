@@ -349,12 +349,20 @@
       this.declEditor = RED.editor.createEditor({ id: 'node-input-decl-editor', mode: 'st', value: decl });
       this.editor = RED.editor.createEditor({ id: 'node-input-code-editor', mode: 'st', value: body });
       node.__code = function () { return window.stJoinDecl(node.declEditor.getValue(), node.editor.getValue()); };
+      var declSize = window.stResizable($('#node-input-decl-editor'), {
+        key: 'st-decl', min: 40, def: 150,
+        fit: function () { return String(node.declEditor.getValue() || '').split('\n').length * 19 + 12; },
+        onChange: function () { $(window).trigger('resize'); }
+      });
       $('#st-decl-head').on('click', function () {
         $('#node-input-decl-editor').toggle();
+        declSize.toggle($('#node-input-decl-editor').is(':visible'));
+        $('#st-expand-decl').toggle($('#node-input-decl-editor').is(':visible'));
         $(this).find('i').toggleClass('fa-caret-down fa-caret-right');
         $(window).trigger('resize');
       });
       this.__online = window.stOnline(node, function () { return node.editor; }, { getCode: node.__code, getExtra: function () { return node.declEditor; } });
+      window.stExpandEditor2('#st-expand-decl', function () { return node.declEditor; });
       window.stExpandEditor2('#st-expand-code', function () { return node.editor; }, function (big) { node.__online && node.__online.setBig(big); });
       $('#node-input-mode').on('change', function () { $('.st-cycle-row').toggle($(this).val() === 'cycle'); }).trigger('change');
       $('#st-check').on('click', function (e) {
@@ -453,7 +461,10 @@
   </div>
   <div class="form-row st-decl-row">
     <div id="st-decl-head" style="cursor:pointer; font-size:12px; user-select:none; margin-bottom:2px"><i class="fa fa-caret-down"></i> Deklaration</div>
-    <div style="height:150px;" class="node-text-editor" id="node-input-decl-editor"></div>
+    <div style="position:relative">
+      <div style="position:absolute; right:0; top:0; z-index:10;"><button type="button" id="st-expand-decl" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button></div>
+      <div style="height:150px;" class="node-text-editor" id="node-input-decl-editor"></div>
+    </div>
     <div style="font-size:12px; margin-top:6px">Code</div>
   </div>
   <div class="form-row node-text-editor-row" style="position:relative">

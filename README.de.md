@@ -56,6 +56,7 @@ Bisheriger Paketname: `node-red-contrib-structured-text`. Vorher deinstallieren,
 
 Der Code entspricht dem Inhalt eines Funktionsbausteins mit `VAR_INPUT`, `VAR_OUTPUT` und `VAR`.
 
+- Das Deklarationsfeld lässt sich am Griff darunter grösser oder kleiner ziehen (Doppelklick passt es an den Inhalt an).
 - Eingänge kommen aus `msg.payload` als Objekt, z. B. `{"Freigabe": true, "Temp_Aussen": 2.5}`, oder einzeln über `msg.topic` = Name des Eingangs.
 - Ausgänge gehen als Objekt in `msg.payload` raus oder über einen Port pro `VAR_OUTPUT` (`msg.topic` = Name).
 - Ausführung **bei jeder Nachricht** oder **zyklisch** mit einstellbarer Zykluszeit. Im zyklischen Modus setzen Nachrichten nur die Eingänge.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1
+- Expand button on the declaration area in the ST and CFC editor (opens the large text editor, like the code field).
+
+## 0.14.0
+- Declaration area in the ST and CFC editor can be resized: drag the handle below it, double-click fits it to the content. The height is remembered per browser.
+
 ## 0.13.2
 - New English example `examples/Heating-ST-CFC-example.json` with CFC, ST and ST input nodes.
 

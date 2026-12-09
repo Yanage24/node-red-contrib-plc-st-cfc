@@ -54,6 +54,7 @@ Previous package name: `node-red-contrib-structured-text`. Uninstall it first, o
 
 The code is the body of a function block with `VAR_INPUT`, `VAR_OUTPUT` and `VAR`.
 
+- The declaration area can be resized with the handle below it (double-click fits it to the content).
 - Inputs come from `msg.payload` as an object, e.g. `{"Enable": true, "T_Outside": 2.5}`, or individually with `msg.topic` = input name.
 - Outputs leave as an object in `msg.payload`, or one port per `VAR_OUTPUT` (`msg.topic` = name).
 - Execution **on every message** or **cyclic** with adjustable cycle time. In cyclic mode messages only set the inputs.

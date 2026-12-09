@@ -1,4 +1,44 @@
 <script type="text/javascript">
+  // Ziehbarer Rand unter einem Editor (Deklaration): Hoehe aendern, Doppelklick passt an den Inhalt an
+  (function () {
+    if (window.stResizable) return;
+    var css = document.createElement('style');
+    css.textContent = '.st-grip { height:7px; cursor:ns-resize; margin:1px 0 4px; border-radius:2px; position:relative; }' +
+      '.st-grip::after { content:""; position:absolute; left:50%; top:2px; width:40px; margin-left:-20px; height:3px; border-top:1px solid rgba(128,128,128,.55); border-bottom:1px solid rgba(128,128,128,.55); }' +
+      '.st-grip:hover, .st-grip.st-grip-on { background:rgba(21,101,192,.15); }';
+    document.head.appendChild(css);
+    window.stResizable = function ($box, o) {
+      o = o || {};
+      var min = o.min || 60, max = o.max || 2000, key = o.key ? 'st-h-' + o.key : null;
+      var t = function (x) { return window.stI18n && window.stI18n.on ? window.stI18n.t(x) : x; };
+      var $g = $('<div class="st-grip">').attr('title', t('Ziehen: Höhe ändern · Doppelklick: an Inhalt anpassen')).insertAfter($box);
+      var set = function (h, save) {
+        h = Math.round(Math.max(min, Math.min(max, h)));
+        $box.css('height', h + 'px');
+        if (save && key) { try { localStorage.setItem(key, String(h)); } catch (e) { /* kein Speicher */ } }
+        if (o.onChange) o.onChange(h);
+      };
+      if (key) { try { var v = parseInt(localStorage.getItem(key), 10); if (v > 0) set(v, false); } catch (e) { /* kein Speicher */ } }
+      $g.on('mousedown', function (ev) {
+        ev.preventDefault();
+        var y0 = ev.pageY, h0 = $box.outerHeight(), raf = null, last = h0;
+        $g.addClass('st-grip-on');
+        $(document).on('mousemove.stgrip', function (e) {
+          last = h0 + e.pageY - y0;
+          if (!raf) raf = requestAnimationFrame(function () { raf = null; set(last, false); });
+        }).on('mouseup.stgrip', function () {
+          $(document).off('.stgrip'); $g.removeClass('st-grip-on'); set(last, true);
+        });
+      });
+      $g.on('dblclick', function () {
+        var want = o.fit ? o.fit() : null;
+        if (want) set(Math.abs($box.outerHeight() - want) < 8 ? (o.def || 120) : want, true);
+      });
+      return { grip: $g, set: set, toggle: function (on) { $g.toggle(on); } };
+    };
+  })();
+</script>
+<script type="text/javascript">
   // Uebersetzung der Editor-Texte (Quelltexte deutsch). Bei englischem oder anderem Editor werden
   // sichtbare Texte dieser Nodes anhand einer Liste vom Server uebersetzt.
   (function () {

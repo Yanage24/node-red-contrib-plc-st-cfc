@@ -210,7 +210,9 @@
 
     var $declWrap = $('<div>').appendTo($root);
     var $declHead = $('<div class="st-cfc-decl-head"><i class="fa fa-caret-down"></i> Deklaration</div>').appendTo($declWrap);
-    var $declBox = $('<div class="node-text-editor" id="st-cfc-decl" style="height:120px">').appendTo($declWrap);
+    var $declPos = $('<div style="position:relative">').appendTo($declWrap);
+    var $declExp = $('<div style="position:absolute; right:0; top:0; z-index:10;"><button type="button" class="red-ui-button red-ui-button-small st-cfc-decl-exp"><i class="fa fa-expand"></i></button></div>').appendTo($declPos);
+    var $declBox = $('<div class="node-text-editor" id="st-cfc-decl" style="height:120px">').appendTo($declPos);
     var $main = $('<div class="st-cfc-main">').appendTo($root);
     var $canvas = $('<div class="st-cfc-canvas" tabindex="0">').appendTo($main);
     var $side = $('<div class="st-cfc-side">').appendTo($main);
@@ -222,12 +224,19 @@
     var decl;
     if (ro) {
       // Nur lesen: Deklaration als Text, kein zweiter Monaco-Editor
-      $declBox.removeClass('node-text-editor').removeAttr('id').css({ height: 'auto', maxHeight: '120px', overflow: 'auto' }).append($('<pre style="margin:0; font-size:12px">').text(plan.decl || ''));
+      $declBox.removeClass('node-text-editor').removeAttr('id').css({ height: '120px', overflow: 'auto' }).append($('<pre style="margin:0; font-size:12px">').text(plan.decl || ''));
       $declBox.hide(); $declHead.find('i').toggleClass('fa-caret-down fa-caret-right');
       $side.hide(); $props.hide(); $result.hide();
       decl = { getValue: function () { return plan.decl || ''; }, setValue: function () {}, resize: function () {}, destroy: function () {}, focus: function () {} };
     } else decl = RED.editor.createEditor({ id: 'st-cfc-decl', mode: 'st', value: plan.decl || '' });
-    $declHead.on('click', function () { $declBox.toggle(); $declHead.find('i').toggleClass('fa-caret-down fa-caret-right'); self.layout(); });
+    var declLines = function () { return String(decl.getValue() || '').split('\n').length; };
+    var declSize = window.stResizable($declBox, {
+      key: ro ? null : 'cfc-decl', min: 40, def: 120,
+      fit: function () { return declLines() * (ro ? 15 : 19) + 12; },
+      onChange: function () { if (self.layout) relayout(); }
+    });
+    if (ro) { declSize.toggle(false); $declExp.remove(); } else window.stExpandEditor2($declExp.find('button'), function () { return decl; });
+    $declHead.on('click', function () { $declBox.toggle(); declSize.toggle($declBox.is(':visible')); $declExp.toggle($declBox.is(':visible')); $declHead.find('i').toggleClass('fa-caret-down fa-caret-right'); relayout(); });
     var declTimer = null;
     if (ro) { /* keine Aenderungen */ } else if (decl.getSession) decl.getSession().on('change', function () { clearTimeout(declTimer); declTimer = setTimeout(function () { plan.decl = decl.getValue(); renderProps(); }, 400); });
     else if (decl.onDidChangeModelContent) decl.onDidChangeModelContent(function () { clearTimeout(declTimer); declTimer = setTimeout(function () { plan.decl = decl.getValue(); renderProps(); }, 400); });
