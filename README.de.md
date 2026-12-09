@@ -61,6 +61,7 @@ Der Code entspricht dem Inhalt eines Funktionsbausteins mit `VAR_INPUT`, `VAR_OU
 - Ausgänge gehen als Objekt in `msg.payload` raus oder über einen Port pro `VAR_OUTPUT` (`msg.topic` = Name).
 - Ausführung **bei jeder Nachricht** oder **zyklisch** mit einstellbarer Zykluszeit. Im zyklischen Modus setzen Nachrichten nur die Eingänge.
 - Ausgabe nach jedem Durchlauf oder **nur bei Änderung**.
+- Der zyklische Modus läuft nach festem Zeitraster. Im Online-Modus stehen Zykluszeit (aktuell, Mittel, Max), Jitter und Überläufe. Ein optionaler **Watchdog** hält den Baustein an, wenn ein Zyklus zu lange dauert, wie bei einer Codesys-Task.
 - `msg.reset = true` ist ein Warmstart (RETAIN bleibt), `msg.reset = "kalt"` setzt alles zurück.
 - **Prüfen** übersetzt den Code und zeigt Fehler mit Zeilennummer.
 - Ein `STRING`-Ausgang `Zustand` erscheint unter dem Node, gefärbt nach dem ersten Wort (FEHLER/ALARM rot, WARNUNG/BEOBACHTUNG gelb).

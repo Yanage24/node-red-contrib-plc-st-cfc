@@ -1,4 +1,24 @@
 <script type="text/javascript">
+  // Zykluszeit-Anzeige fuer den Online-Modus (ST und CFC)
+  (function () {
+    if (window.stTimingHtml) return;
+    var f = function (ms) { return ms < 1 ? ms.toFixed(2) : ms < 10 ? ms.toFixed(1) : String(Math.round(ms)); };
+    window.stTimingHtml = function (tm, mode) {
+      if (!tm) return '';
+      var T = function (x) { return window.stI18n && window.stI18n.on ? window.stI18n.t(x) : x; };
+      if (tm.halted) return ' · <b style="color:#c62828">' + T('Watchdog ausgelöst, angehalten') + '</b>';
+      var h = ' · <span title="' + T('Ausführungszeit pro Zyklus: aktuell, Mittelwert, Maximum') + '"><i class="fa fa-clock-o"></i> ' + f(tm.last) + ' ms (Ø ' + f(tm.avg) + ', max ' + f(tm.max) + ')</span>';
+      if (mode === 'cycle') {
+        h += ' · <span title="' + T('Verspätung des Zyklusstarts gegenüber dem Raster') + '">Jitter max ' + f(tm.jitMax) + ' ms</span>';
+        h += ' · <span title="' + T('Ausgelassene Zyklen, weil Node-RED ausgelastet war') + '"' + (tm.overruns ? ' style="color:#e65100; font-weight:bold"' : '') + '>' + T('Überläufe') + ' ' + tm.overruns + '</span>';
+      }
+      if (tm.watchdog) h += ' · Watchdog ' + tm.watchdog + ' ms';
+      h += ' <a href="#" class="st-tm-reset" title="' + T('Maximalwerte zurücksetzen') + '"><i class="fa fa-undo"></i></a>';
+      return h;
+    };
+  })();
+</script>
+<script type="text/javascript">
   // Ziehbarer Rand unter einem Editor (Deklaration): Hoehe aendern, Doppelklick passt an den Inhalt an
   (function () {
     if (window.stResizable) return;

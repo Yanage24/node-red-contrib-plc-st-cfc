@@ -59,6 +59,7 @@ The code is the body of a function block with `VAR_INPUT`, `VAR_OUTPUT` and `VAR
 - Outputs leave as an object in `msg.payload`, or one port per `VAR_OUTPUT` (`msg.topic` = name).
 - Execution **on every message** or **cyclic** with adjustable cycle time. In cyclic mode messages only set the inputs.
 - Output after every run or **only on change**.
+- Cyclic mode runs on a fixed time grid. Online mode shows the cycle time (last, average, max), jitter and overruns. An optional **watchdog** stops the block when a cycle takes too long, like a CODESYS task.
 - `msg.reset = true` is a warm start (RETAIN is kept), `msg.reset = "cold"` resets everything.
 - **Check** compiles the code and shows errors with line numbers.
 - A `STRING` output named `Zustand` is shown under the node, coloured by its first word (ERROR/ALARM red, WARNING yellow).

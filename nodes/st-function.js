@@ -55,8 +55,13 @@ function make(RED) {
     const node = this;
     node.mode = config.mode || 'msg';
     node.cycle = Math.max(10, parseInt(config.cycle, 10) || 100);
+    node.watchdog = Math.max(0, parseFloat(config.watchdog) || 0);
     node.emitMode = config.emit || 'always';
     node.split = config.outmode === 'split';
+    const { performance } = require('perf_hooks');
+    let halted = null;
+    const stats = { last: 0, max: 0, sum: 0, n: 0, jit: 0, jitMax: 0, overruns: 0 };
+    const resetStats = () => { Object.assign(stats, { last: 0, max: 0, sum: 0, n: 0, jit: 0, jitMax: 0, overruns: 0 }); };
     let prog, inst, lib, timer = null, saveTimer = null, lastOut = null, cycles = 0, lastMsg = {};
     let lastSplit = [];
     const libNode = libraryNode(config.library);
@@ -149,6 +154,27 @@ function make(RED) {
       for (const f of forces.values()) { try { f.set(f.value); } catch (e) { /* Pfad ungueltig */ } }
       for (const f of libState.forces.values()) { try { f.set(f.value); } catch (e) { /* Pfad ungueltig */ } }
     }
+    function trip(ms) {
+      halted = `Watchdog: Zyklus ${ms.toFixed(1)} ms > ${node.watchdog} ms, angehalten`;
+      if (timer) { clearTimeout(timer); timer = null; }
+      node.status({ fill: 'red', shape: 'ring', text: halted });
+      node.error(`${halted}. Neu starten mit Deploy oder msg.reset = true.`);
+    }
+    // Ein Zyklus mit Zeitmessung und Watchdog. Liefert die Ausgaben oder null, wenn der Watchdog ausgeloest hat.
+    function timedCycle(base) {
+      const t0 = performance.now();
+      if (node.watchdog) lib.rt.deadline = t0 + node.watchdog;
+      try {
+        emitOut(runOnce(), base);
+      } catch (e) {
+        if (e && e.name === 'Watchdog') { lib.rt.deadline = 0; trip(performance.now() - t0); return false; }
+        throw e;
+      } finally { lib.rt.deadline = 0; }
+      const dt = performance.now() - t0;
+      stats.last = dt; stats.n++; stats.sum += dt; if (dt > stats.max) stats.max = dt;
+      if (node.watchdog && dt > node.watchdog) { trip(dt); return false; }
+      return true;
+    }
     function runOnce() {
       // Forcen wie in Codesys: vor und nach dem Zyklus
       const anyForce = forces.size || libState.forces.size;
@@ -228,7 +254,9 @@ function make(RED) {
 
     node.on('input', (msg, send, done) => {
       try {
+        if (halted && !(msg.reset === true || msg.reset === 'kalt' || msg.reset === 'cold')) { done(); return; }
         if (msg.reset === true || msg.reset === 'kalt' || msg.reset === 'cold') {
+          if (halted) { halted = null; resetStats(); if (node.mode === 'cycle') startTimer(); setStatus({ fill: 'green', shape: 'dot', text: node.mode === 'cycle' ? `zyklisch ${node.cycle} ms` : '' }); }
           const keep = msg.reset === true ? retainVars.map((v) => [v.name, toJsonT(v.type, inst[v.name])]) : [];
           inst = new prog.Class(); lastOut = null; lastSplit = [];
           for (const [n, val] of keep) { const v = retainVars.find((x) => x.name === n); if (inst[n] !== null && typeof inst[n] === 'object') fromJson(v.type, val, inst[n]); else inst[n] = val; }
@@ -237,8 +265,7 @@ function make(RED) {
         applyInputs(msg);
         lastMsg = msg;
         if (node.mode === 'msg') {
-          emitOut(runOnce(), msg);
-          if (!showZustand()) setStatus({ fill: 'green', shape: 'dot', text: `${cycles} Aufrufe` });
+          if (timedCycle(msg) && !showZustand()) setStatus({ fill: 'green', shape: 'dot', text: `${cycles} Aufrufe` });
         }
         done();
       } catch (e) { fail(e, msg); done(); }
@@ -265,17 +292,33 @@ function make(RED) {
       node.status(pre ? { fill: libState.sim.on ? 'blue' : 'yellow', shape: 'ring', text: pre + (st.text || '') } : st);
     }
 
+    // Zyklus nach Echtzeit: jeder Start ist auf ein festes Raster (Start + n * Intervall) bezogen,
+    // kleine Verspaetungen summieren sich nicht. Verpasste Zyklen werden gezaehlt und nicht nachgeholt.
+    let gen = 0;
     function startTimer() {
-      if (timer) clearInterval(timer);
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (halted) return;
+      const my = ++gen;
       // Im Zeitraffer laeuft der Zyklus entsprechend oefter, in SPS-Zeit bleibt er gleich lang
       const interval = libState.sim.on ? Math.max(20, Math.round(node.cycle / libState.sim.factor)) : node.cycle;
-      timer = setInterval(() => {
+      stats.interval = interval;
+      let next = performance.now() + interval;
+      const tick = () => {
+        if (my !== gen || halted) return;
+        const now = performance.now();
+        const late = Math.max(0, now - next);
+        stats.jit = late; if (late > stats.jitMax) stats.jitMax = late;
+        if (late >= interval) { const missed = Math.floor(late / interval); stats.overruns += missed; next += missed * interval; }
+        next += interval;
         try {
           lib.rt.cycleTime = node.cycle;
-          emitOut(runOnce(), null);
+          if (!timedCycle(null)) return;
           if (!showZustand() && cycles % Math.max(1, Math.round(5000 / interval)) === 0) setStatus({ fill: 'green', shape: 'dot', text: `zyklisch ${node.cycle} ms · ${cycles}` });
         } catch (e) { fail(e, lastMsg); }   // Zyklus laeuft weiter, Fehler bleibt im Status sichtbar
-      }, interval);
+        if (my !== gen || halted) return;
+        timer = setTimeout(tick, Math.max(0, next - performance.now()));
+      };
+      timer = setTimeout(tick, interval);
     }
     if (node.mode === 'cycle') {
       setStatus({ fill: 'green', shape: 'dot', text: `zyklisch ${node.cycle} ms` });
@@ -316,11 +359,14 @@ function make(RED) {
         }
         return {
           ok: true, hash, cycles, mode: node.mode, rows,
+          timing: { last: stats.last, max: stats.max, avg: stats.n ? stats.sum / stats.n : 0, jit: stats.jit, jitMax: stats.jitMax,
+            overruns: stats.overruns, interval: stats.interval || node.cycle, watchdog: node.watchdog, halted },
           forces: [...forces.values(), ...libState.forces.values()].map((f) => ({ path: f.path, value: f.text })),
           sim: { on: libState.sim.on, factor: libState.sim.factor, library: !!libNode }, held,
         };
       },
       write(action, path, text) {
+        if (action === 'resetTiming') { resetStats(); return; }
         if (action === 'unforceAll') { forces.clear(); libState.forces.clear(); setStatus(lastStatus); libState.emit && libState.emit('force'); return; }
         const isGvl = gvlRoots().some((g) => String(path).toUpperCase().startsWith(g.name.toUpperCase() + '.'));
         const roots = isGvl ? gvlRoots() : localRoots();
@@ -345,7 +391,7 @@ function make(RED) {
     node.on('close', () => {
       libState.removeListener('sim', onSim);
       delete node.online;
-      if (timer) clearInterval(timer);
+      if (timer) clearTimeout(timer); gen++;
       if (saveTimer) clearInterval(saveTimer);
       saveRetain(true);
     });

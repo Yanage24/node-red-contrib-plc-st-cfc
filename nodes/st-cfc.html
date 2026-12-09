@@ -1126,9 +1126,11 @@
           var same = window.stCodeHash ? window.stCodeHash(JSON.stringify(getPlan())) === d.hash : true;
           $onInfo.css('color', '').html('<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#2e7d32"></span> ' + L('online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe')) +
             (d.forces.length ? ' · <b style="color:#c62828">' + L(d.forces.length + ' geforct') + '</b> <a href="#" class="st-cfc-unf">' + L('aufheben') + '</a>' : '') +
+            window.stTimingHtml(d.timing, d.mode) +
             (same ? '' : ' · <b style="color:#e65100">' + L('Plan geändert, Werte gelten für die deployte Version') + '</b>'));
           if (info && info.tab === 'online' && !$root.find('.st-cfc-onpop').length) renderInfoOnline();
           if (info && info.nested) info.nested.refresh(onl);
+          $onInfo.find('.st-tm-reset').on('click', function (ev) { ev.preventDefault(); $.ajax({ url: 'st-function/' + node.id + '/online', type: 'POST', contentType: 'application/json', data: JSON.stringify({ action: 'resetTiming' }), success: poll }); });
           $onInfo.find('.st-cfc-unf').on('click', function (ev) { ev.preventDefault(); $.ajax({ url: 'st-function/' + node.id + '/online', type: 'POST', contentType: 'application/json', data: JSON.stringify({ action: 'unforceAll' }), success: poll }); });
           redraw();
         },
@@ -1224,6 +1226,7 @@
       plan: { value: JSON.stringify(DEFAULT_PLAN) },
       mode: { value: 'msg' },
       cycle: { value: 100, validate: RED.validators.number() },
+      watchdog: { value: 0, validate: RED.validators.number(true) },
       emit: { value: 'always' },
       outmode: { value: 'object' },
       outputs: { value: 1 },
@@ -1285,6 +1288,10 @@
       <option value="cycle">zyklisch wie eine SPS-Task</option>
     </select>
     <span class="st-cycle-row"><input type="text" id="node-input-cycle" style="width:70px"> ms</span>
+  </div>
+  <div class="form-row">
+    <label for="node-input-watchdog"><i class="fa fa-shield"></i> Watchdog</label>
+    <input type="text" id="node-input-watchdog" style="width:70px"> ms <span style="font-size:11px; opacity:.7">(0 = aus; hält den Baustein an, wenn ein Zyklus länger dauert)</span>
   </div>
   <div class="form-row">
     <label for="node-input-emit"><i class="fa fa-sign-out"></i> Ausgabe</label>

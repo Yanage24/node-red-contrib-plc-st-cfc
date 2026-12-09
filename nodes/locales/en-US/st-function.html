@@ -23,6 +23,10 @@
   If <code>Topic</code> is empty, nothing is sent. An <code>ARRAY OF</code> such structures sends several messages; with “only on change” only the changed elements.</p>
   <h3>System time</h3>
   <p><code>NOW()</code> returns the local time as <code>DT</code>, <code>WEEKDAY(dt)</code> the day of the week (1 = Monday … 7 = Sunday). <code>DT_TO_TOD(NOW())</code> gives the time of day.</p>
+  <h3>Cycle time and watchdog</h3>
+  <p>In cyclic mode every cycle starts on a fixed time grid, so small delays do not add up. When Node-RED is busy, missed cycles are counted (overruns) and not executed afterwards. TON, TOF and TP use the real clock and stay accurate even when a cycle is late.</p>
+  <p>Online mode shows the execution time per cycle (last, average, maximum), the largest jitter and the overruns. The <i class="fa fa-undo"></i> icon resets the maximum values.</p>
+  <p><b>Watchdog</b> (ms, 0 = off): if a cycle takes longer, the block is stopped and an error is reported, like a CODESYS task watchdog. Loops are checked while they run and aborted. Restart with deploy or <code>msg.reset = true</code>.</p>
   <h3>RETAIN</h3>
   <p>Variables in <code>VAR RETAIN</code>, <code>VAR_OUTPUT RETAIN</code> or <code>PERSISTENT</code> are stored in the node context and restored after a restart (see library for the store). <code>msg.reset = true</code> keeps them, <code>msg.reset = "cold"</code> (or <code>"kalt"</code>) resets them as well.</p>
   <h3>Separate outputs</h3>

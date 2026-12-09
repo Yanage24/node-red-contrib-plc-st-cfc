@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0
+- Cyclic execution on a fixed time grid: small delays no longer add up, missed cycles are counted as overruns and not executed afterwards.
+- Online mode shows execution time per cycle (last, average, max), max jitter and overruns, with a button to reset the maximum values.
+- Optional watchdog per node (ms): stops the block when a cycle takes longer, loops are checked while running. Restart with deploy or `msg.reset = true`.
+
 ## 0.15.0
 - ST node: full screen mode for declaration and code together (button next to Online, Esc exits).
 - CFC node: expand button in the chart enlarges only the chart (declaration hidden). The Full screen button still shows declaration and chart together.

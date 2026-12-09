@@ -200,7 +200,9 @@
         var T = function (x) { return window.stI18n && window.stI18n.on ? window.stI18n.t(x) : x; };
         $info.css('color', '').html('<span class="st-on-dot"></span> ' + T('online · ' + d.cycles + (d.mode === 'cycle' ? ' Zyklen' : ' Aufrufe')) +
           (d.forces.length ? ' · <b style="color:#c62828">' + T(d.forces.length + ' geforct') + '</b>' : '') +
+          window.stTimingHtml(d.timing, d.mode) +
           (same ? '' : ' · <b style="color:#e65100">' + T('Code geändert, Werte gelten für die deployte Version') + '</b>'));
+        $info.find('.st-tm-reset').on('click', function (ev) { ev.preventDefault(); ajax('POST', 'st-function/' + node.id + '/online', { action: 'resetTiming' }, function () { poll(); }); });
         $('#st-unforce-all').toggle(d.forces.length > 0);
         render(d);
         decorate(d.rows);
@@ -321,6 +323,7 @@
       code: { value: TEMPLATE },
       mode: { value: 'msg' },
       cycle: { value: 100, validate: RED.validators.number() },
+      watchdog: { value: 0, validate: RED.validators.number(true) },
       emit: { value: 'always' },
       outmode: { value: 'object' },
       outputs: { value: 1 },
@@ -490,6 +493,10 @@
   <div class="form-row st-cycle-row">
     <label for="node-input-cycle"><i class="fa fa-clock-o"></i> Zykluszeit</label>
     <input type="text" id="node-input-cycle" style="width:80px"> ms
+  </div>
+  <div class="form-row">
+    <label for="node-input-watchdog"><i class="fa fa-shield"></i> Watchdog</label>
+    <input type="text" id="node-input-watchdog" style="width:80px"> ms <span style="font-size:11px; opacity:.7">(0 = aus; hält den Baustein an, wenn ein Zyklus länger dauert)</span>
   </div>
   <div class="form-row">
     <label for="node-input-emit"><i class="fa fa-sign-out"></i> Ausgabe</label>
