@@ -27,6 +27,8 @@
   <p>Im zyklischen Modus startet jeder Zyklus nach einem festen Zeitraster, kleine Verspätungen summieren sich nicht. Ist Node-RED ausgelastet, werden verpasste Zyklen gezählt (Überläufe) und nicht nachgeholt. TON, TOF und TP rechnen mit der echten Uhrzeit und bleiben auch bei verspäteten Zyklen genau.</p>
   <p>Im Online-Modus stehen die Ausführungszeit pro Zyklus (aktuell, Mittelwert, Maximum), der grösste Jitter und die Überläufe. Das Symbol <i class="fa fa-undo"></i> setzt die Maximalwerte zurück.</p>
   <p><b>Watchdog</b> (ms, 0 = aus): Dauert ein Zyklus länger, wird der Baustein angehalten und ein Fehler gemeldet, wie bei einer Codesys-Task. Schleifen werden dabei laufend geprüft und abgebrochen. Neu starten mit Deploy oder <code>msg.reset = true</code>.</p>
+  <h3>Online Change</h3>
+  <p>Bei einem Deploy übernimmt der Baustein die Werte der bisherigen Instanz, wie eine Online-Änderung in Codesys: Variablen mit gleichem Namen und Typ behalten ihren Wert, laufende Timer laufen weiter, geforcte Werte bleiben geforct. Neue Variablen und solche mit geändertem Typ starten mit dem Startwert. Abschalten lässt sich das mit dem Haken <i>Online Change</i>, dann startet der Baustein wie bisher neu (RETAIN bleibt erhalten). Nach einem Neustart von Node-RED gibt es keinen Online Change, nur RETAIN.</p>
   <h3>RETAIN</h3>
   <p>Variablen in <code>VAR RETAIN</code>, <code>VAR_OUTPUT RETAIN</code> oder <code>PERSISTENT</code> werden im Node-Kontext gespeichert und nach einem Neustart wiederhergestellt (Speicher siehe Bibliothek). <code>msg.reset = true</code> behält sie, <code>msg.reset = "kalt"</code> setzt auch sie zurück.</p>
   <h3>Ausgänge einzeln</h3>

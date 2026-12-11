@@ -12,6 +12,7 @@ Der Editor folgt der Sprache des Node-RED-Editors (Deutsch oder Englisch). Log-M
 
 - **ST-Node:** Funktionsbaustein in Structured Text mit Deklarationsfeld und Codefeld wie in Codesys. Läuft bei jeder Nachricht oder zyklisch wie eine SPS-Task.
 - **CFC-Node:** grafischer CFC-Editor (eigene SVG-Zeichnung) mit festen Abarbeitungsnummern, EN/ENO, Verbindungsmarken, Rückkopplungen, Rückgängig, Kopieren/Einfügen und Vollbild.
+- **Online Change:** Ein Deploy behält die Werte und laufenden Timer der Bausteine, wie eine Online-Änderung in Codesys.
 - **Online-Modus** in ST und CFC: Live-Werte im Code und auf den Linien, Variablen schreiben und forcen, Simulation mit Zeitraffer bis x3600.
 - **Bibliotheken:** Codesys-Exporte (`.export`, V2.3 `.EXP`), PLCopen XML (ST- und CFC-Bausteine), `.st`-Dateien und CFC-Pläne (`.cfc.json`). CFC-Pläne und ST-Bausteine rufen sich gegenseitig auf.
 - **OSCAT BASIC und BUILDING** (rund 600 Bausteine) mit gegliederter Bausteinliste, Beschreibungen, Pin-Hilfe beim Darüberfahren und der Originaldokumentation offline (EPL-2.0).
@@ -42,10 +43,10 @@ npm install node-red-contrib-plc-st-cfc
 
 Danach Node-RED neu starten. In der Palette erscheinen unter „Funktion“ die Nodes **ST**, **CFC** und **ST-Eingang**.
 
-Für OSCAT zusätzlich:
+Für OSCAT zusätzlich das Begleitpaket (OSCAT BASIC 3.35 und BUILDING 1.00, von [www.oscat.de](https://www.oscat.de)):
 
 ```
-npm install node-red-contrib-oscat
+npm install node-red-contrib-plc-st-cfc-oscat
 ```
 
 Bisheriger Paketname: `node-red-contrib-structured-text`. Vorher deinstallieren, sonst sind die Node-Typen doppelt registriert.
@@ -128,6 +129,12 @@ npm test
 
 Node-RED ist nicht echtzeitfähig. Die Nodes nicht für Sicherheitsfunktionen verwenden.
 
+## Marken
+
+CODESYS® ist eine eingetragene Marke der CODESYS Group. SIMATIC® ist eine eingetragene Marke der Siemens AG. Alle anderen Namen gehören ihren jeweiligen Inhabern und werden nur zur Beschreibung der Kompatibilität verwendet. Dieses Projekt steht in keiner Verbindung zur CODESYS GmbH, zur Siemens AG oder zum OSCAT-Projekt und wird von ihnen nicht unterstützt.
+
+Die OSCAT-Bibliothek ist kostenlos erhältlich unter [www.oscat.de](http://www.oscat.de).
+
 ## Lizenz
 
-MIT, © Jannis Püntener. Die mitgelieferte OSCAT-Dokumentation steht unter EPL-2.0, siehe `lib/docs/OSCAT-DOKUMENTATION.md`.
+MIT, © Jannis Püntener. Die mitgelieferte OSCAT-Dokumentation (`lib/docs`: `oscat-de.json`, `oscat-en.json`, `img/`) steht unter EPL-2.0, siehe `lib/docs/OSCAT-DOKUMENTATION.md` und `lib/docs/LICENSE-EPL-2.0.txt`.

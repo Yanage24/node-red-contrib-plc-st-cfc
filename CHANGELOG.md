@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0
+- **Online change:** a deploy keeps the values of the block instead of restarting it, like an online change in CODESYS. Variables with the same name and type keep their value, running timers keep running, forces stay. New variables and variables with a changed type start with their initial value. Works for ST, CFC and the GVLs of the library. Can be switched off per node.
+- **OSCAT companion package** `node-red-contrib-plc-st-cfc-oscat` (OSCAT BASIC 3.35 and BUILDING 1.00) is now published on npm. The README previously referred to a package that was not available.
+- README: trademark notice (CODESYS, SIMATIC) and link to www.oscat.de.
+- License: package.json now declares `(MIT AND EPL-2.0)`. The full EPL-2.0 text is included in `lib/docs/LICENSE-EPL-2.0.txt`, and `lib/docs/OSCAT-DOKUMENTATION.md` lists all EPL-2.0 files (German and English docs, images).
+
 ## 0.16.0
 - Cyclic execution on a fixed time grid: small delays no longer add up, missed cycles are counted as overruns and not executed afterwards.
 - Online mode shows execution time per cycle (last, average, max), max jitter and overruns, with a button to reset the maximum values.

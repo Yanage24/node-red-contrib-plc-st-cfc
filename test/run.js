@@ -151,6 +151,26 @@ x := 1;`.replace('x := 1;', ''), 'T');
   ok(line === 3, 'Zeilennummern stimmen trotz TYPE-Block');
 }
 
+console.log('Online Change');
+{
+  const { transfer } = require('../lib/online-change');
+  let clock = 0; const lib = createLibrary({ runtime: { clock: () => clock } });
+  const a = lib.compileProgram(`VAR_INPUT En : BOOL := TRUE; END_VAR VAR_OUTPUT Q : BOOL; N : DINT; END_VAR
+VAR t : TON; arr : ARRAY[1..3] OF REAL; s : STRING(20); chg : INT; END_VAR
+t(IN := En, PT := T#10S); Q := t.Q; N := N + 1; arr[2] := 7.5; s := 'alt'; chg := 3;`, 'A');
+  const ia = new a.Class(); for (let k = 0; k < 60; k++) { clock += 100; ia.__call(lib.rt); }
+  const b = lib.compileProgram(`VAR_INPUT En : BOOL := TRUE; END_VAR VAR_OUTPUT Q : BOOL; N : DINT; Neu : INT := 42; END_VAR
+VAR t : TON; arr : ARRAY[1..3] OF REAL; s : STRING(20); chg : REAL; END_VAR
+t(IN := En, PT := T#10S); Q := t.Q; N := N + 1;`, 'B');
+  const ib = new b.Class();
+  const st = transfer(a.pou.vars, ia, b.pou.vars, ib);
+  ok(ib.N === 60 && ib.arr[1] === 7.5 && ib.s === 'alt', 'Werte gleichen Namens und Typs werden uebernommen');
+  ok(ib.Neu === 42 && st.added === 1, 'neue Variable startet mit Startwert');
+  ok(ib.chg === 0 && st.skipped === 1, 'Variable mit geaendertem Typ startet neu');
+  for (let k = 0; k < 41; k++) { clock += 100; ib.__call(lib.rt); }
+  ok(ib.Q === true, 'laufender TON laeuft nach dem Online Change weiter');
+}
+
 if (process.env.ST_EXPORT) {
   console.log('Eigene Bibliothek: ' + process.env.ST_EXPORT);
   const own = createLibrary({ source: process.env.ST_EXPORT, definesText: process.env.ST_DEFINES || '', supplement: process.env.ST_SUPPLEMENT ? require('fs').readFileSync(process.env.ST_SUPPLEMENT, 'utf8') : '' });

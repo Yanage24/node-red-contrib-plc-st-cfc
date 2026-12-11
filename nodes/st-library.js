@@ -1,16 +1,23 @@
 'use strict';
+const { transfer } = require('../lib/online-change');
+// Online Change der GVLs: Werte beim Deploy der Bibliothek uebernehmen
+const libHandover = new Map();
 const i18n = require('../lib/i18n');
 const { createLibrary, fromJson, toJsonT } = require('../lib');
 const EventEmitter = require('events');
 
-// Quellen aus dem Paket node-red-contrib-oscat suchen (neben diesem Paket oder im Node-RED-Benutzerordner)
+// Quellen aus dem Paket node-red-contrib-plc-st-cfc-oscat suchen (neben diesem Paket oder im Node-RED-Benutzerordner).
+// Der fruehere, nie veroeffentlichte Name node-red-contrib-oscat wird weiter erkannt.
+const OSCAT_PKGS = ['node-red-contrib-plc-st-cfc-oscat', 'node-red-contrib-oscat'];
 function oscatSources(node) {
   const tries = [__dirname, process.cwd()];
   try { const ud = node._RED && node._RED.settings && node._RED.settings.userDir; if (ud) tries.push(ud); } catch (e) { /* egal */ }
-  for (const base of tries) {
-    try { return require(require.resolve('node-red-contrib-oscat', { paths: [base] })).sources; } catch (e) { /* weiter */ }
+  for (const pkg of OSCAT_PKGS) {
+    for (const base of tries) {
+      try { return require(require.resolve(pkg, { paths: [base] })).sources; } catch (e) { /* weiter */ }
+    }
   }
-  throw new Error('OSCAT ist aktiviert, aber das Paket node-red-contrib-oscat ist nicht installiert (npm install node-red-contrib-oscat)');
+  throw new Error('OSCAT ist aktiviert, aber das Paket node-red-contrib-plc-st-cfc-oscat ist nicht installiert (npm install node-red-contrib-plc-st-cfc-oscat)');
 }
 
 module.exports = function (RED) {
@@ -35,10 +42,17 @@ module.exports = function (RED) {
     node.stState.setMaxListeners(200);
     node.stState.forces = new Map();
     node.stState.sim = { on: false, factor: 1 };
-    node.on('close', () => {
+    node.on('close', (removed, done) => {
       if (node._saveTimer) clearInterval(node._saveTimer);
       node.saveRetain(true);
+      if (!removed && node._lib) {
+        const gvls = new Map();
+        for (const [up, g] of node._lib.gvls) if (!g.ast.system && g.vars) gvls.set(up, { vars: g.vars, obj: node._lib.L.G[up] });
+        libHandover.set(node.id, { t: Date.now(), gvls, clockOffset: node._clockOffset || 0 });
+        setTimeout(() => { const h = libHandover.get(node.id); if (h && Date.now() - h.t >= 60000) libHandover.delete(node.id); }, 61000).unref();
+      } else libHandover.delete(node.id);
       if (node.expose && node._lib) { try { node.context().global.set('st', undefined); } catch (e) { /* ignorieren */ } }
+      done();
     });
   }
 
@@ -91,14 +105,14 @@ module.exports = function (RED) {
     const realClock = rt.clock, realWall = rt.wallclock;
     const st = this.stState;
     let base = { real: Date.now(), clock: realClock(), wall: realWall() };
-    let offset = 0;
+    let offset = this._clockOffset || 0;
     rt.clock = () => (st.sim.on ? base.clock + (Date.now() - base.real) * st.sim.factor : realClock() + offset);
     rt.wallclock = () => (st.sim.on ? Math.floor(base.wall + (Date.now() - base.real) * st.sim.factor / 1000) : realWall());
     this.setSim = (on, factor) => {
       const nowClock = rt.clock(), nowWall = rt.wallclock();
       factor = Math.max(1, Math.min(3600, Number(factor) || 1));
       if (on) { base = { real: Date.now(), clock: nowClock, wall: nowWall }; }
-      else { offset = nowClock - realClock(); }
+      else { offset = nowClock - realClock(); this._clockOffset = offset; }
       st.sim = { on: !!on, factor: on ? factor : 1 };
       this.log(on ? `Simulation ein, Zeitraffer x${factor}` : 'Simulation aus');
       st.emit('sim', st.sim);
@@ -122,8 +136,20 @@ module.exports = function (RED) {
         else this.warn(t);
       }
       for (const w of this._lib.warnings) this.log(`Hinweis ${w.unit}${w.element ? ' (CFC-Element ' + w.element + ')' : ''}: ${w.message}`);
+      const ho = libHandover.get(this.id);
+      libHandover.delete(this.id);
+      if (ho && Date.now() - ho.t < 60000) this._clockOffset = ho.clockOffset;
       this.installClock();
       this.restoreRetain();
+      if (ho && Date.now() - ho.t < 60000) {
+        let copied = 0;
+        for (const [up, g] of this._lib.gvls) {
+          const old = ho.gvls.get(up);
+          if (!old || g.ast.system || !g.vars || !this._lib.L.G[up]) continue;
+          try { copied += transfer(old.vars, old.obj, g.vars, this._lib.L.G[up]).copied; } catch (e) { this.warn(`Online Change der GVL ${g.name} nicht möglich: ${e.message}`); }
+        }
+        if (copied) this.log(`Online Change: ${copied} GVL-Werte übernommen`);
+      }
       if (this.retainVars().length) this._saveTimer = setInterval(() => this.saveRetain(false), 30000);
       // GVL fuer Function-Nodes und Dashboard sichtbar machen: global.get("st")
       if (this.expose) this.context().global.set('st', this._lib.globals());

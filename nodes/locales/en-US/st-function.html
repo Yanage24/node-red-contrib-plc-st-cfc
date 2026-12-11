@@ -27,6 +27,8 @@
   <p>In cyclic mode every cycle starts on a fixed time grid, so small delays do not add up. When Node-RED is busy, missed cycles are counted (overruns) and not executed afterwards. TON, TOF and TP use the real clock and stay accurate even when a cycle is late.</p>
   <p>Online mode shows the execution time per cycle (last, average, maximum), the largest jitter and the overruns. The <i class="fa fa-undo"></i> icon resets the maximum values.</p>
   <p><b>Watchdog</b> (ms, 0 = off): if a cycle takes longer, the block is stopped and an error is reported, like a CODESYS task watchdog. Loops are checked while they run and aborted. Restart with deploy or <code>msg.reset = true</code>.</p>
+  <h3>Online change</h3>
+  <p>On deploy the block takes over the values of the previous instance, like an online change in CODESYS: variables with the same name and type keep their value, running timers keep running and forced values stay forced. New variables and variables with a changed type start with their initial value. Untick <i>Online change</i> to restart the block on every deploy instead (RETAIN is kept). After a restart of Node-RED there is no online change, only RETAIN.</p>
   <h3>RETAIN</h3>
   <p>Variables in <code>VAR RETAIN</code>, <code>VAR_OUTPUT RETAIN</code> or <code>PERSISTENT</code> are stored in the node context and restored after a restart (see library for the store). <code>msg.reset = true</code> keeps them, <code>msg.reset = "cold"</code> (or <code>"kalt"</code>) resets them as well.</p>
   <h3>Separate outputs</h3>

@@ -324,6 +324,7 @@
       mode: { value: 'msg' },
       cycle: { value: 100, validate: RED.validators.number() },
       watchdog: { value: 0, validate: RED.validators.number(true) },
+      onlineChange: { value: true },
       emit: { value: 'always' },
       outmode: { value: 'object' },
       outputs: { value: 1 },
@@ -493,6 +494,10 @@
   <div class="form-row st-cycle-row">
     <label for="node-input-cycle"><i class="fa fa-clock-o"></i> Zykluszeit</label>
     <input type="text" id="node-input-cycle" style="width:80px"> ms
+  </div>
+  <div class="form-row">
+    <label for="node-input-onlineChange"><i class="fa fa-refresh"></i> Deploy</label>
+    <input type="checkbox" id="node-input-onlineChange" style="width:auto; vertical-align:top"> <span>Online Change: Werte und laufende Timer beim Deploy behalten</span>
   </div>
   <div class="form-row">
     <label for="node-input-watchdog"><i class="fa fa-shield"></i> Watchdog</label>

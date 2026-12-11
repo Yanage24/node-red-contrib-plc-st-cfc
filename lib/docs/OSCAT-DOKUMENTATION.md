@@ -1,8 +1,17 @@
-# OSCAT-Dokumentation
+# OSCAT documentation / OSCAT-Dokumentation
 
-Die Datei `oscat-de.json` enthält Auszüge aus der deutschen OSCAT-Dokumentation
-(Beschreibungen, Pin-Beschreibungen, Gliederung und Links). Sie wurde mit
-`tools/build-oscat-docs.js` aus den folgenden Quellen erzeugt:
+The files in this folder contain excerpts from the OSCAT documentation and are **not** covered by the MIT license of this package. They are made available under the Eclipse Public License 2.0, see `LICENSE-EPL-2.0.txt` in this folder.
+
+Die Dateien in diesem Ordner enthalten Auszüge aus der OSCAT-Dokumentation und fallen **nicht** unter die MIT-Lizenz dieses Pakets. Sie stehen unter der Eclipse Public License 2.0, siehe `LICENSE-EPL-2.0.txt` in diesem Ordner.
+
+Files / Dateien:
+
+- `oscat-de.json`: German documentation (descriptions, pin descriptions, structure, links)
+- `oscat-en.json`: English documentation (same content)
+- `img/`: images from the documentation (block symbols, diagrams)
+- `LICENSE-EPL-2.0.txt`: full text of the Eclipse Public License 2.0
+
+Generated with `tools/build-oscat-docs.js` from / erzeugt aus:
 
 - https://github.com/eclipse-oscat/oscat-basic-docs
 - https://github.com/eclipse-oscat/oscat-building-docs
@@ -15,5 +24,5 @@ https://www.eclipse.org/legal/epl-2.0
 
 SPDX-License-Identifier: EPL-2.0
 
-Die vollständige Dokumentation steht unter https://oscat.readthedocs.io.
+Source of the documentation / Quelle der Dokumentation: https://github.com/eclipse-oscat (full version: https://oscat.readthedocs.io)
 OSCAT: https://www.oscat.de

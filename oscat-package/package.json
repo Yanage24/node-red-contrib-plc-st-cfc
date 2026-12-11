@@ -1,0 +1,53 @@
+{
+  "name": "node-red-contrib-plc-st-cfc-oscat",
+  "version": "0.17.0",
+  "description": "OSCAT BASIC 3.35 and OSCAT BUILDING 1.00 libraries for node-red-contrib-plc-st-cfc (Structured Text and CFC in Node-RED). OSCAT: www.oscat.de",
+  "main": "index.js",
+  "keywords": [
+    "node-red",
+    "plc",
+    "iec-61131-3",
+    "structured-text",
+    "cfc",
+    "oscat",
+    "building-automation",
+    "hvac"
+  ],
+  "scripts": {
+    "test": "node test/run.js"
+  },
+  "files": [
+    "index.js",
+    "plugin.js",
+    "oscat",
+    "test",
+    "examples",
+    "README.md",
+    "README.de.md",
+    "LICENSE-OSCAT-BASIC.md",
+    "LICENSE-OSCAT-BUILDING.md"
+  ],
+  "homepage": "https://github.com/Yanage24/node-red-contrib-plc-st-cfc/tree/main/oscat-package#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yanage24/node-red-contrib-plc-st-cfc.git",
+    "directory": "oscat-package"
+  },
+  "bugs": {
+    "url": "https://github.com/Yanage24/node-red-contrib-plc-st-cfc/issues"
+  },
+  "author": "Jannis Püntener",
+  "license": "SEE LICENSE IN LICENSE-OSCAT-BASIC.md",
+  "peerDependencies": {
+    "node-red-contrib-plc-st-cfc": ">=0.17.0"
+  },
+  "engines": {
+    "node": ">=14"
+  },
+  "node-red": {
+    "version": ">=2.0.0",
+    "plugins": {
+      "plc-st-cfc-oscat": "plugin.js"
+    }
+  }
+}

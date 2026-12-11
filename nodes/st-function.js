@@ -3,6 +3,11 @@ const { createLibrary, fromJson, toJsonT, compileCfcProgram, cfc } = require('..
 const i18n = require('../lib/i18n');
 const { copyInto } = require('../lib/runtime');
 const online = require('../lib/online');
+const { transfer } = require('../lib/online-change');
+
+// Online Change: beim Deploy legt der alte Node seine Instanz hier ab, der neue uebernimmt die Werte
+const handover = new Map();
+const HANDOVER_MAX_AGE = 60000;
 
 // Prueftsumme des Codes, damit der Editor erkennt, ob er die deployte Version zeigt (gleiche Formel im Editor)
 function codeHash(s) { let h = 5381; s = String(s || ''); for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(16); }
@@ -56,6 +61,7 @@ function make(RED) {
     node.mode = config.mode || 'msg';
     node.cycle = Math.max(10, parseInt(config.cycle, 10) || 100);
     node.watchdog = Math.max(0, parseFloat(config.watchdog) || 0);
+    node.onlineChange = config.onlineChange !== false;
     node.emitMode = config.emit || 'always';
     node.split = config.outmode === 'split';
     const { performance } = require('perf_hooks');
@@ -115,6 +121,22 @@ function make(RED) {
     }
     restoreRetain();
     if (retainVars.length) saveTimer = setInterval(() => saveRetain(false), 30000);
+
+    // ---- Online Change: Werte der vorherigen Instanz uebernehmen ----
+    let changed = null;
+    const ho = handover.get(node.id);
+    handover.delete(node.id);
+    if (ho && node.onlineChange && Date.now() - ho.t < HANDOVER_MAX_AGE) {
+      try {
+        changed = transfer(ho.vars, ho.inst, prog.pou.vars, inst);
+        cycles = ho.cycles; lastOut = ho.lastOut; lastSplit = ho.lastSplit;
+        node.log(`Online Change: ${changed.copied} Werte übernommen, ${changed.added} neue Variablen, ${changed.skipped} mit geändertem Typ neu gestartet`);
+      } catch (e) {
+        changed = null;
+        inst = new prog.Class(); restoreRetain();
+        node.warn(`Online Change nicht möglich, Baustein startet neu: ${e.message}`);
+      }
+    }
 
     function setInput(vi, val) {
       if (vi.type && (vi.type.k === 'struct' || vi.type.k === 'array')) fromJson(vi.type, val, inst[vi.name]);
@@ -321,9 +343,10 @@ function make(RED) {
       timer = setTimeout(tick, interval);
     }
     if (node.mode === 'cycle') {
-      setStatus({ fill: 'green', shape: 'dot', text: `zyklisch ${node.cycle} ms` });
+      setStatus({ fill: 'green', shape: 'dot', text: changed ? `Online Change · zyklisch ${node.cycle} ms` : `zyklisch ${node.cycle} ms` });
       startTimer();
-    } else node.status({});
+    } else if (changed) setStatus({ fill: 'green', shape: 'dot', text: `Online Change · ${cycles} Aufrufe` });
+    else node.status({});
     const onSim = () => { lastZustand = null; if (node.mode === 'cycle') startTimer(); setStatus(lastStatus); };
     libState.on('sim', onSim);
 
@@ -388,12 +411,22 @@ function make(RED) {
       },
     };
 
-    node.on('close', () => {
+    // Geforcte Werte bleiben nach einem Online Change erhalten
+    if (changed && ho.forces) for (const f of ho.forces) { try { node.online.write('force', f.path, f.text); } catch (e) { /* Variable gibt es nicht mehr */ } }
+
+    node.on('close', (removed, done) => {
       libState.removeListener('sim', onSim);
+      // Beim Deploy (nicht beim Loeschen) die Instanz fuer den neuen Node ablegen
+      if (!removed && node.onlineChange && inst && !halted) {
+        handover.set(node.id, { t: Date.now(), vars: prog.pou.vars, inst, cycles, lastOut, lastSplit,
+          forces: [...forces.values()].map((f) => ({ path: f.path, text: f.text })) });
+        setTimeout(() => { const h = handover.get(node.id); if (h && Date.now() - h.t >= HANDOVER_MAX_AGE) handover.delete(node.id); }, HANDOVER_MAX_AGE + 1000).unref();
+      } else handover.delete(node.id);
       delete node.online;
       if (timer) clearTimeout(timer); gen++;
       if (saveTimer) clearInterval(saveTimer);
       saveRetain(true);
+      done();
     });
   }
 

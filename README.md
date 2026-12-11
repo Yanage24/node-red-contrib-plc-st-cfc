@@ -12,6 +12,7 @@ The editor follows the language of the Node-RED editor (English or German). Runt
 
 - **ST node:** a function block in Structured Text with a declaration field and code field like in CODESYS. Runs on every message or cyclically like a PLC task.
 - **CFC node:** graphical Continuous Function Chart editor (own SVG drawing) with fixed execution order numbers, EN/ENO, connection marks, feedback loops, undo/redo, copy/paste and full screen.
+- **Online change:** a deploy keeps the values and running timers of the blocks, like an online change in CODESYS.
 - **Online mode** in ST and CFC: live values in the code and on the lines, write and force variables, simulation with time lapse up to x3600.
 - **Libraries:** load CODESYS exports (`.export`, V2.3 `.EXP`), PLCopen XML (ST and CFC blocks), `.st` files and CFC charts (`.cfc.json`). CFC charts and ST blocks can call each other.
 - **OSCAT BASIC and BUILDING** (about 600 blocks) with grouped block list, descriptions, pin help on hover and the original documentation offline (EPL-2.0).
@@ -40,10 +41,10 @@ npm install node-red-contrib-plc-st-cfc
 
 Restart Node-RED afterwards. The nodes **ST**, **CFC** and **ST input** appear in the palette under "function".
 
-For OSCAT additionally install:
+For OSCAT additionally install the companion package (OSCAT BASIC 3.35 and BUILDING 1.00, from [www.oscat.de](https://www.oscat.de)):
 
 ```
-npm install node-red-contrib-oscat
+npm install node-red-contrib-plc-st-cfc-oscat
 ```
 
 Previous package name: `node-red-contrib-structured-text`. Uninstall it first, otherwise the node types are registered twice.
@@ -126,6 +127,12 @@ npm test
 
 Node-RED is not real-time capable. Do not use these nodes for safety functions.
 
+## Trademarks
+
+CODESYS® is a registered trademark of the CODESYS Group. SIMATIC® is a registered trademark of Siemens AG. All other names are the property of their respective owners and are used only to describe compatibility. This project is not affiliated with or endorsed by CODESYS GmbH, Siemens AG or the OSCAT project.
+
+The OSCAT library is available free of charge at [www.oscat.de](http://www.oscat.de).
+
 ## License
 
-MIT, © Jannis Püntener. The bundled OSCAT documentation is under EPL-2.0, see `lib/docs/OSCAT-DOKUMENTATION.md`.
+MIT, © Jannis Püntener. The bundled OSCAT documentation (`lib/docs`: `oscat-de.json`, `oscat-en.json`, `img/`) is under EPL-2.0, see `lib/docs/OSCAT-DOKUMENTATION.md` and `lib/docs/LICENSE-EPL-2.0.txt`.

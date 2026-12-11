@@ -1,6 +1,6 @@
 {
   "name": "node-red-contrib-plc-st-cfc",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "PLC programming in Node-RED: IEC 61131-3 Structured Text (CODESYS dialect) and CFC charts, online mode, CODESYS/PLCopen import and OSCAT. English and German.",
   "main": "lib/index.js",
   "keywords": [
@@ -50,6 +50,6 @@
     "CHANGELOG.md",
     "LICENSE"
   ],
-  "license": "MIT",
+  "license": "(MIT AND EPL-2.0)",
   "author": "Jannis Püntener"
 }
